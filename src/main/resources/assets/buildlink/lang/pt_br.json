@@ -3,5 +3,7 @@
   "buildlink.connection.on": "BuildLink ativo em %s.",
   "buildlink.connection.copy": "[Copiar comando do Claude Code]",
   "buildlink.connection.copy.hint": "O comando inclui sua chave de acesso. Não o compartilhe.",
-  "buildlink.connection.off": "A conexão da IA está desligada. Veja o motivo em logs/latest.log e reabra o mundo."
+  "buildlink.connection.off": "A conexão da IA está desligada. Veja o motivo em logs/latest.log e reabra o mundo.",
+  "buildlink.viewer.open": "[Abrir visualizador 3D]",
+  "buildlink.viewer.open.hint": "O link vale por 5 minutos e abre uma única vez."
 }

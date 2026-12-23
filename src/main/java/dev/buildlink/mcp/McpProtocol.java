@@ -73,7 +73,13 @@ public final class McpProtocol {
         });
     }
 
-    static String error(JsonElement id, int code, String message) {
+    /** Corpo do erro HTTP para clientes que pedem uma versão desconhecida; eles recuam para initialize. */
+    public static String unsupportedVersion() {
+        return error(JsonNull.INSTANCE, INVALID_REQUEST,
+                "Versão do MCP não suportada. Use initialize com: " + SUPPORTED_VERSIONS);
+    }
+
+    private static String error(JsonElement id, int code, String message) {
         JsonObject error = new JsonObject();
         error.addProperty("code", code);
         error.addProperty("message", message);

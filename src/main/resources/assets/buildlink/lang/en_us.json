@@ -3,5 +3,7 @@
   "buildlink.connection.on": "BuildLink is running at %s.",
   "buildlink.connection.copy": "[Copy Claude Code command]",
   "buildlink.connection.copy.hint": "The command includes your access key. Do not share it.",
-  "buildlink.connection.off": "The AI connection is off. Check logs/latest.log for the reason, then reopen the world."
+  "buildlink.connection.off": "The AI connection is off. Check logs/latest.log for the reason, then reopen the world.",
+  "buildlink.viewer.open": "[Open 3D viewer]",
+  "buildlink.viewer.open.hint": "The link works once and expires in 5 minutes."
 }

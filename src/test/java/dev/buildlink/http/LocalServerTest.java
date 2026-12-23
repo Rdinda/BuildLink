@@ -1,9 +1,10 @@
-package dev.buildlink.mcp;
+package dev.buildlink.http;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import dev.buildlink.mcp.McpProtocol;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
@@ -13,21 +14,25 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-class McpHttpServerTest {
+class LocalServerTest {
     private static final String TOKEN = "segredo-de-teste";
     private static final String PING = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
 
-    private final McpProtocol protocol = new McpProtocol("0.1.0", "", List.of(new FakeTool()));
+    private final McpProtocol protocol = new McpProtocol("0.1.0", "", List.of());
     private final HttpClient client = HttpClient.newHttpClient();
-    private McpHttpServer server;
+    private long now = 1000;
+    private final Tickets tickets = new Tickets(() -> now);
+    private LocalServer server;
 
     @BeforeEach
     void start() throws IOException {
-        server = new McpHttpServer(0, TOKEN, protocol);
+        server = new LocalServer(0, TOKEN, protocol, this::api, tickets);
     }
 
     @AfterEach
@@ -64,18 +69,70 @@ class McpHttpServerTest {
     @Test
     void rejectsWhatTheTransportDoesNotSupport() throws Exception {
         assertEquals(405, send(post("").GET()).statusCode());
-        assertEquals(404, send(post(PING).uri(uri("/mcp/outro"))).statusCode());
+        assertEquals(404, send(post("").uri(uri("/mcp/outro")).GET()).statusCode());
         assertEquals(400, send(post(PING).header("MCP-Protocol-Version", "2026-07-28")).statusCode());
         assertEquals(200, send(post(PING).header("MCP-Protocol-Version", "2025-06-18")).statusCode());
-        assertEquals(413, send(post("x".repeat(McpHttpServer.MAX_BODY_BYTES + 1))).statusCode());
+        assertEquals(413, send(post("x".repeat(LocalServer.MAX_BODY_BYTES + 1))).statusCode());
     }
 
     @Test
     void failsWhenThePortIsTakenAndFreesItOnClose() throws Exception {
         int port = server.port();
-        assertThrows(BindException.class, () -> new McpHttpServer(port, TOKEN, protocol));
+        assertThrows(BindException.class, () -> new LocalServer(port, TOKEN, protocol, this::api, tickets));
         server.close();
-        new McpHttpServer(port, TOKEN, protocol).close();
+        new LocalServer(port, TOKEN, protocol, this::api, tickets).close();
+    }
+
+    @Test
+    void answersTheViewer() throws Exception {
+        assertEquals("{\"q\":\"a b\"}", send(api("eco?q=a%20b")).body());
+        assertEquals(204, send(api("igual")).statusCode());
+        assertEquals(400, send(api("invalido")).statusCode());
+        assertEquals(503, send(api("falha")).statusCode());
+        assertEquals(405, send(post("").uri(uri("/api/eco"))).statusCode());
+        assertEquals(401, send(HttpRequest.newBuilder(uri("/api/eco"))).statusCode());
+    }
+
+    @Test
+    void exchangesEachTicketOnceAndOnlyInTime() throws Exception {
+        String ticket = URI.create(server.viewerUrl()).getFragment();
+        HttpResponse<String> session = send(session(ticket));
+        assertEquals(200, session.statusCode());
+        assertTrue(session.body().contains(TOKEN));
+        assertEquals(401, send(session(ticket)).statusCode());
+        assertEquals(401, send(session("")).statusCode());
+
+        String late = tickets.issue();
+        now += Tickets.LIFETIME_MILLIS;
+        assertEquals(401, send(session(late)).statusCode());
+    }
+
+    @Test
+    void servesOnlyThePage() throws Exception {
+        HttpResponse<String> page = send(HttpRequest.newBuilder(uri("/")));
+        assertEquals(200, page.statusCode());
+        assertTrue(page.body().contains("<title>BuildLink</title>"));
+        assertTrue(page.headers().firstValue("Content-Security-Policy").isPresent());
+        for (String path : List.of("/nada.html", "/assets/", "/../dev/buildlink/BuildLink.class", "/%2e%2e/META-INF/neoforge.mods.toml")) {
+            assertEquals(404, send(HttpRequest.newBuilder(uri(path))).statusCode(), path);
+        }
+    }
+
+    private Optional<String> api(String path, Map<String, String> query) {
+        return switch (path) {
+            case "eco" -> Optional.of("{\"q\":\"" + query.get("q") + "\"}");
+            case "igual" -> Optional.empty();
+            case "falha" -> throw new IllegalStateException("falhou");
+            default -> throw new IllegalArgumentException("inválido");
+        };
+    }
+
+    private HttpRequest.Builder api(String path) {
+        return HttpRequest.newBuilder(uri("/api/" + path)).header("Authorization", "Bearer " + TOKEN);
+    }
+
+    private HttpRequest.Builder session(String ticket) {
+        return HttpRequest.newBuilder(uri("/api/session")).POST(BodyPublishers.ofString(ticket));
     }
 
     private HttpRequest.Builder post(String body) {

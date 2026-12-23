@@ -9,7 +9,6 @@ import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.fml.ModList;
 
 public final class WorldInfoTool implements McpTool {
@@ -48,7 +47,7 @@ public final class WorldInfoTool implements McpTool {
         info.addProperty("world", server.getWorldData().getLevelName());
         info.addProperty("minecraft_version", SharedConstants.getCurrentVersion().getName());
         info.addProperty("block_count", BuiltInRegistries.BLOCK.size());
-        info.add("player", player());
+        info.add("player", Players.owner(server).<JsonElement>map(Players::describe).orElse(JsonNull.INSTANCE));
 
         JsonArray dimensions = new JsonArray();
         for (ServerLevel level : server.getAllLevels()) {
@@ -70,21 +69,5 @@ public final class WorldInfoTool implements McpTool {
         });
         info.add("mods", mods);
         return info;
-    }
-
-    /** O dono do mundo; nulo enquanto ele ainda não entrou. */
-    private JsonElement player() {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (server.isSingleplayerOwner(player.getGameProfile())) {
-                JsonObject json = new JsonObject();
-                json.addProperty("dimension", player.level().dimension().location().toString());
-                json.addProperty("x", player.getBlockX());
-                json.addProperty("y", player.getBlockY());
-                json.addProperty("z", player.getBlockZ());
-                json.addProperty("facing", player.getDirection().getName());
-                return json;
-            }
-        }
-        return JsonNull.INSTANCE;
     }
 }

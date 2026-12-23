@@ -2,7 +2,7 @@
 
 Mod NeoForge para Minecraft 1.21.1 (singleplayer) que vai conectar uma IA ao mundo aberto, via MCP, para criar e editar construções.
 
-> Estado atual: a IA se conecta ao mundo aberto e consulta versão, mods e blocos. Ler regiões, editar o mundo e ver a prévia ainda não existem. Veja o [design](docs/superpowers/specs/2026-12-23-buildlink-design.md).
+> Estado atual: a IA se conecta ao mundo aberto e lê versão, mods, blocos e regiões, e o navegador mostra o mundo em 3D. Editar o mundo e ver a prévia ainda não existem. Veja o [design](docs/superpowers/specs/2026-12-23-buildlink-design.md).
 
 ## Conectar a IA
 
@@ -23,6 +23,13 @@ claude mcp remove --scope user buildlink
 |---|---|
 | `world_info` | Versão, mods, dimensões e posição do jogador |
 | `search_blocks` | Busca blocos disponíveis, inclusive de mods, e seus estados |
+| `read_region` | Lê os blocos de uma caixa do mundo, até 16.384 por vez |
+
+## Ver o mundo em 3D
+
+Com um mundo aberto, digite `/buildlink` no chat e clique em **[Abrir visualizador 3D]**. A página mostra a área em volta de você e se atualiza sozinha a cada 2 segundos. Os blocos aparecem com a cor e o formato aproximados, ainda sem texturas.
+
+Arraste para girar, use a roda do mouse para aproximar e o botão direito para mover.
 
 ## Estrutura
 
@@ -69,7 +76,7 @@ Testes dentro do jogo, sem abrir janela:
 
 O arquivo do mod sai em `build/libs/`.
 
-Visualizador, a partir de `web/` (`npm install` só na primeira vez):
+O visualizador já é compilado junto com o mod. Para mexer só nele, com o jogo aberto, rode a partir de `web/` (`npm install` só na primeira vez):
 
 ```powershell
 npm install
@@ -78,6 +85,8 @@ npm install
 ```powershell
 npm run dev
 ```
+
+Para a página de desenvolvimento ter acesso ao mundo, copie o link do visualizador no jogo e troque a porta `25580` pela do Vite.
 
 ## Licença
 

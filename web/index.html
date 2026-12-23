@@ -6,8 +6,23 @@
     <title>BuildLink</title>
   </head>
   <body>
-    <canvas id="view" aria-label="Visualização 3D da construção"></canvas>
-    <p id="status">Cena de exemplo. Ainda sem conexão com o Minecraft.</p>
+    <canvas id="view" aria-label="Visualização 3D do mundo aberto"></canvas>
+    <header>
+      <div>
+        <h1 id="world">BuildLink</h1>
+        <p id="position"></p>
+      </div>
+      <label>
+        Área
+        <select id="radius">
+          <option value="16">33 × 33</option>
+          <option value="32" selected>65 × 65</option>
+          <option value="48">97 × 97</option>
+        </select>
+      </label>
+      <button id="center" type="button" disabled>Centralizar no jogador</button>
+    </header>
+    <p id="status" role="status">Conectando ao jogo…</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

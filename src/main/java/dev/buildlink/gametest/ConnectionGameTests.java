@@ -12,9 +12,13 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.StairBlock;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -71,6 +75,64 @@ public final class ConnectionGameTests {
         });
     }
 
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS)
+    public static void readsRegionAsLayers(GameTestHelper helper) {
+        helper.setBlock(0, 1, 0, Blocks.STONE);
+        helper.setBlock(2, 1, 1, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST));
+        BlockPos from = helper.absolutePos(new BlockPos(0, 1, 0));
+        BlockPos to = helper.absolutePos(new BlockPos(2, 2, 1));
+        callTool(helper, "read_region", box(to, from), region -> {
+            JsonArray layers = region.getAsJsonArray("layers");
+            helper.assertValueEqual(layers.size(), 1, "camadas sem contar a de ar");
+            JsonObject layer = layers.get(0).getAsJsonObject();
+            helper.assertValueEqual(layer.get("y_from").getAsInt(), from.getY(), "altura");
+            helper.assertValueEqual(layer.get("rows").toString(), "[\"A..\",\"..B\"]", "linhas");
+            JsonObject legend = region.getAsJsonObject("legend");
+            helper.assertValueEqual(legend.get("A").getAsString(), "minecraft:stone", "pedra");
+            helper.assertTrue(legend.get("B").getAsString().startsWith("minecraft:oak_stairs[facing=east"), "escada");
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS)
+    public static void doesNotLoadDistantTerrain(GameTestHelper helper) {
+        CompletableFuture<JsonObject> response =
+                request("read_region", box(new BlockPos(1_000_000, 0, 0), new BlockPos(1_000_001, 0, 0)));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(response.isDone(), "sem resposta");
+            helper.assertTrue(response.join().toString().contains("não está carregada"), "deveria recusar");
+        });
+    }
+
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS)
+    public static void describesShapesToTheViewer(GameTestHelper helper) {
+        helper.setBlock(1, 1, 1, Blocks.OAK_SLAB);
+        helper.setBlock(2, 1, 1, Blocks.GLASS);
+        BlockPos center = helper.absolutePos(new BlockPos(1, 1, 1));
+        var connection = BuildLinkServer.connection().orElseThrow();
+        URI uri = URI.create("http://127.0.0.1:" + connection.server().port() + "/api/region?radius=16&x="
+                + center.getX() + "&y=" + center.getY() + "&z=" + center.getZ());
+        var response = CLIENT.sendAsync(HttpRequest.newBuilder(uri)
+                .header("Authorization", "Bearer " + connection.token()).build(), BodyHandlers.ofString());
+        helper.succeedWhen(() -> {
+            helper.assertTrue(response.isDone(), "sem resposta");
+            JsonObject region = JsonParser.parseString(response.join().body()).getAsJsonObject();
+            JsonObject slab = state(region, "minecraft:oak_slab");
+            helper.assertValueEqual(slab.get("boxes").toString(), "[[0.0,0.0,0.0,1.0,0.5,1.0]]", "laje");
+            helper.assertFalse(slab.get("solid").getAsBoolean(), "laje não cobre os vizinhos");
+            helper.assertTrue(state(region, "minecraft:glass").get("translucent").getAsBoolean(), "vidro");
+        });
+    }
+
+    private static JsonObject state(JsonObject region, String prefix) {
+        return region.getAsJsonArray("palette").asList().stream().map(entry -> entry.getAsJsonObject())
+                .filter(entry -> entry.get("state").getAsString().startsWith(prefix)).findFirst().orElseThrow();
+    }
+
+    private static String box(BlockPos from, BlockPos to) {
+        return String.format("{\"x1\":%d,\"y1\":%d,\"z1\":%d,\"x2\":%d,\"y2\":%d,\"z2\":%d}",
+                from.getX(), from.getY(), from.getZ(), to.getX(), to.getY(), to.getZ());
+    }
+
     private static void callTool(GameTestHelper helper, String tool, String arguments, Consumer<JsonObject> check) {
         CompletableFuture<JsonObject> response = request(tool, arguments);
         helper.succeedWhen(() -> {
@@ -84,7 +146,7 @@ public final class ConnectionGameTests {
 
     private static CompletableFuture<JsonObject> request(String tool, String arguments) {
         var connection = BuildLinkServer.connection().orElseThrow();
-        HttpRequest request = HttpRequest.newBuilder(URI.create(connection.server().url()))
+        HttpRequest request = HttpRequest.newBuilder(URI.create(connection.server().mcpUrl()))
                 .header("Authorization", "Bearer " + connection.token())
                 .POST(BodyPublishers.ofString("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
                         + tool + "\",\"arguments\":" + arguments + "}}"))
