@@ -21,7 +21,51 @@
         </select>
       </label>
       <button id="center" type="button" disabled>Centralizar no jogador</button>
+      <button id="undo" type="button" hidden></button>
+      <button id="adjust" type="button" hidden>Ajustar</button>
     </header>
+    <section id="proposal" aria-labelledby="proposal-title" hidden>
+      <h2 id="proposal-title"></h2>
+      <p id="proposal-summary"></p>
+      <p id="proposal-warning" class="warning"></p>
+      <fieldset id="adjustments">
+        <legend>Ajustes</legend>
+        <div class="row">
+          <span>Girar</span>
+          <button data-turn="-1" type="button" aria-label="Girar para a esquerda">↺ 90°</button>
+          <button data-turn="1" type="button" aria-label="Girar para a direita">↻ 90°</button>
+        </div>
+        <div class="row">
+          <span>Leste-oeste: <output id="size-x"></output></span>
+          <button data-resize="x -1" type="button" aria-label="Diminuir no sentido leste-oeste">−</button>
+          <button data-resize="x 1" type="button" aria-label="Aumentar no sentido leste-oeste">+</button>
+        </div>
+        <div class="row">
+          <span>Norte-sul: <output id="size-z"></output></span>
+          <button data-resize="z -1" type="button" aria-label="Diminuir no sentido norte-sul">−</button>
+          <button data-resize="z 1" type="button" aria-label="Aumentar no sentido norte-sul">+</button>
+        </div>
+        <div class="row">
+          <span>Altura: <output id="size-y"></output></span>
+          <button data-resize="y -1" type="button" aria-label="Diminuir a altura">−</button>
+          <button data-resize="y 1" type="button" aria-label="Aumentar a altura">+</button>
+        </div>
+        <div class="moves" role="group" aria-label="Mover">
+          <button data-move="0 0 -1" type="button">Norte</button>
+          <button data-move="0 0 1" type="button">Sul</button>
+          <button data-move="0 1 0" type="button">Subir</button>
+          <button data-move="-1 0 0" type="button">Oeste</button>
+          <button data-move="1 0 0" type="button">Leste</button>
+          <button data-move="0 -1 0" type="button">Descer</button>
+        </div>
+        <p class="hint">Ou clique nas setas em volta da prévia. Com Shift, move 5 blocos.</p>
+      </fieldset>
+      <div class="actions">
+        <button id="approve" class="primary" type="button">Aprovar</button>
+        <button id="reject" type="button">Recusar</button>
+        <button id="show-proposal" type="button">Ver de perto</button>
+      </div>
+    </section>
     <p id="status" role="status">Conectando ao jogo…</p>
     <script type="module" src="/src/main.ts"></script>
   </body>

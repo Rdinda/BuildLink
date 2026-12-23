@@ -2,7 +2,7 @@
 
 Mod NeoForge para Minecraft 1.21.1 (singleplayer) que vai conectar uma IA ao mundo aberto, via MCP, para criar e editar construções.
 
-> Estado atual: a IA se conecta ao mundo aberto e lê versão, mods, blocos e regiões, e o navegador mostra o mundo em 3D. Editar o mundo e ver a prévia ainda não existem. Veja o [design](docs/superpowers/specs/2026-12-23-buildlink-design.md).
+> Estado atual: a IA se conecta ao mundo aberto e lê versão, mods, blocos e regiões, propõe construções e só as aplica com a sua aprovação. O navegador mostra o mundo e a prévia em 3D. Veja o [design](docs/superpowers/specs/2026-12-23-buildlink-design.md).
 
 ## Conectar a IA
 
@@ -24,10 +24,43 @@ claude mcp remove --scope user buildlink
 | `world_info` | Versão, mods, dimensões e posição do jogador |
 | `search_blocks` | Busca blocos disponíveis, inclusive de mods, e seus estados |
 | `read_region` | Lê os blocos de uma caixa do mundo, até 16.384 por vez |
+| `propose_edit` | Propõe uma construção de até 32.768 blocos, sem alterar o mundo |
+| `proposal_status` | Informa se a proposta foi aprovada, recusada ou desfeita |
+
+## Aprovar e desfazer construções
+
+Quando a IA propõe algo, a prévia aparece no jogo em blocos translúcidos. O vermelho marca o que será removido. Baús, camas e outros blocos sem modelo comum aparecem como vidro branco, e a água, como vidro azul.
+
+Clique em **[Aprovar]** ou **[Recusar]** no chat, ou use os botões do visualizador. Depois de aprovar, **[Desfazer]** traz de volta o que havia antes, inclusive o conteúdo de baús, sem mexer nos blocos que você trocou depois.
+
+Há uma proposta por vez: uma nova substitui a anterior. As últimas 20 aplicadas podem ser desfeitas, da mais recente para a mais antiga, até você fechar o mundo.
+
+### Mover, girar e mudar o tamanho
+
+Faça a chave do BuildLink na bancada, com 3 barras de ferro e 1 graveto:
+
+```text
+ferro    -     ferro
+  -    ferro     -
+  -    graveto   -
+```
+
+Ela também está no inventário criativo, na aba BuildLink (na segunda página, pelas setas acima das abas) e em Ferramentas. Com ela na mão:
+
+- clique em uma das setas em volta da prévia para mover 1 bloco, ou 5 se estiver agachado;
+- clique com o botão direito fora das setas para abrir o menu, com girar, tamanho, aprovar e recusar.
+
+A página tem os mesmos controles, e o que muda em um lugar aparece no outro. **Ajustar** devolve a última construção aprovada à prévia.
+
+O tamanho cresce repetindo os trechos mais lisos, sem partir portas, camas nem baús. Em telhados inclinados, aumentar no sentido da inclinação cria um degrau.
+
+### Quem pode aprovar
+
+A chave de acesso da IA não serve para aprovar. A página usa outra, que muda a cada vez que o jogo é aberto e só sai pelo link de `/buildlink`.
 
 ## Ver o mundo em 3D
 
-Com um mundo aberto, digite `/buildlink` no chat e clique em **[Abrir visualizador 3D]**. A página mostra a área em volta de você e se atualiza sozinha a cada 2 segundos. Os blocos aparecem com a cor e o formato aproximados, ainda sem texturas.
+Com um mundo aberto, digite `/buildlink` no chat e clique em **[Abrir visualizador 3D]**. A página mostra a área em volta de você, com seu personagem e a skin que o jogo está usando, e se atualiza sozinha a cada 2 segundos. Os blocos aparecem com a cor e o formato aproximados, ainda sem texturas.
 
 Arraste para girar, use a roda do mouse para aproximar e o botão direito para mover.
 

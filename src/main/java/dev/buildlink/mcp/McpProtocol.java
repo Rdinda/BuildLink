@@ -107,7 +107,8 @@ public final class McpProtocol {
         JsonArray list = new JsonArray();
         for (McpTool tool : tools.values()) {
             JsonObject annotations = new JsonObject();
-            annotations.addProperty("readOnlyHint", true);
+            annotations.addProperty("readOnlyHint", tool.readOnly());
+            annotations.addProperty("destructiveHint", false);
             annotations.addProperty("openWorldHint", false);
             JsonObject entry = new JsonObject();
             entry.addProperty("name", tool.name());

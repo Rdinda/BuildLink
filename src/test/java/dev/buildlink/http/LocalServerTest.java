@@ -22,17 +22,38 @@ import org.junit.jupiter.api.Test;
 
 class LocalServerTest {
     private static final String TOKEN = "segredo-de-teste";
+    private static final String VIEWER_TOKEN = "chave-do-visualizador";
     private static final String PING = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"ping\"}";
 
     private final McpProtocol protocol = new McpProtocol("0.1.0", "", List.of());
     private final HttpClient client = HttpClient.newHttpClient();
+    private final Api api = new Api() {
+        @Override
+        public Optional<String> get(String path, Map<String, String> query) {
+            return switch (path) {
+                case "eco" -> Optional.of("{\"q\":\"" + query.get("q") + "\"}");
+                case "igual" -> Optional.empty();
+                case "falha" -> throw new IllegalStateException("falhou");
+                default -> throw new IllegalArgumentException("inválido");
+            };
+        }
+
+        @Override
+        public void post(String path, String body) {
+            if (!path.equals("aprovar")) {
+                throw new IllegalArgumentException("inválido");
+            }
+            lastPost = path + " " + body;
+        }
+    };
+    private String lastPost = "";
     private long now = 1000;
     private final Tickets tickets = new Tickets(() -> now);
     private LocalServer server;
 
     @BeforeEach
     void start() throws IOException {
-        server = new LocalServer(0, TOKEN, protocol, this::api, tickets);
+        server = new LocalServer(0, TOKEN, VIEWER_TOKEN, protocol, api, tickets);
     }
 
     @AfterEach
@@ -78,9 +99,9 @@ class LocalServerTest {
     @Test
     void failsWhenThePortIsTakenAndFreesItOnClose() throws Exception {
         int port = server.port();
-        assertThrows(BindException.class, () -> new LocalServer(port, TOKEN, protocol, this::api, tickets));
+        assertThrows(BindException.class, () -> new LocalServer(port, TOKEN, VIEWER_TOKEN, protocol, api, tickets));
         server.close();
-        new LocalServer(port, TOKEN, protocol, this::api, tickets).close();
+        new LocalServer(port, TOKEN, VIEWER_TOKEN, protocol, api, tickets).close();
     }
 
     @Test
@@ -89,8 +110,18 @@ class LocalServerTest {
         assertEquals(204, send(api("igual")).statusCode());
         assertEquals(400, send(api("invalido")).statusCode());
         assertEquals(503, send(api("falha")).statusCode());
-        assertEquals(405, send(post("").uri(uri("/api/eco"))).statusCode());
+        assertEquals(405, send(api("eco").method("DELETE", BodyPublishers.noBody())).statusCode());
+        assertEquals(204, send(api("aprovar").POST(BodyPublishers.ofString("7"))).statusCode());
+        assertEquals("aprovar 7", lastPost);
+        assertEquals(400, send(api("invalido").POST(BodyPublishers.ofString("7"))).statusCode());
         assertEquals(401, send(HttpRequest.newBuilder(uri("/api/eco"))).statusCode());
+    }
+
+    @Test
+    void keepsTheKeysApart() throws Exception {
+        assertEquals(401, send(post("7").uri(uri("/api/aprovar"))).statusCode());
+        assertEquals(401, send(api("eco").uri(uri("/mcp")).POST(BodyPublishers.ofString(PING))).statusCode());
+        assertEquals("", lastPost);
     }
 
     @Test
@@ -98,7 +129,7 @@ class LocalServerTest {
         String ticket = URI.create(server.viewerUrl()).getFragment();
         HttpResponse<String> session = send(session(ticket));
         assertEquals(200, session.statusCode());
-        assertTrue(session.body().contains(TOKEN));
+        assertTrue(session.body().contains(VIEWER_TOKEN));
         assertEquals(401, send(session(ticket)).statusCode());
         assertEquals(401, send(session("")).statusCode());
 
@@ -118,17 +149,8 @@ class LocalServerTest {
         }
     }
 
-    private Optional<String> api(String path, Map<String, String> query) {
-        return switch (path) {
-            case "eco" -> Optional.of("{\"q\":\"" + query.get("q") + "\"}");
-            case "igual" -> Optional.empty();
-            case "falha" -> throw new IllegalStateException("falhou");
-            default -> throw new IllegalArgumentException("inválido");
-        };
-    }
-
     private HttpRequest.Builder api(String path) {
-        return HttpRequest.newBuilder(uri("/api/" + path)).header("Authorization", "Bearer " + TOKEN);
+        return HttpRequest.newBuilder(uri("/api/" + path)).header("Authorization", "Bearer " + VIEWER_TOKEN);
     }
 
     private HttpRequest.Builder session(String ticket) {

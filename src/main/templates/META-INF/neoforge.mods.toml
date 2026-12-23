@@ -6,6 +6,10 @@ license="${mod_license}"
 modId="${mod_id}"
 version="${mod_version}"
 displayName="${mod_name}"
+
+# A textura da chave, ampliada sem suavizar.
+logoFile="buildlink.png"
+logoBlur=false
 description='''
 Conecta uma IA ao mundo aberto, via MCP, para criar e editar construções.
 '''

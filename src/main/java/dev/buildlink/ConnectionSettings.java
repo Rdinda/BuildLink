@@ -19,14 +19,18 @@ public record ConnectionSettings(int port, String token) {
                 .resolve("connection.json");
     }
 
+    static String randomToken() {
+        byte[] random = new byte[32];
+        new SecureRandom().nextBytes(random);
+        return HexFormat.of().formatHex(random);
+    }
+
     /** Lê o arquivo ou o cria. Um arquivo inválido gera erro e nunca é sobrescrito. */
     public static ConnectionSettings loadOrCreate(Path file) throws IOException {
         if (Files.exists(file)) {
             return read(file);
         }
-        byte[] random = new byte[32];
-        new SecureRandom().nextBytes(random);
-        ConnectionSettings created = new ConnectionSettings(DEFAULT_PORT, HexFormat.of().formatHex(random));
+        ConnectionSettings created = new ConnectionSettings(DEFAULT_PORT, randomToken());
         JsonObject json = new JsonObject();
         json.addProperty("port", created.port);
         json.addProperty("token", created.token);

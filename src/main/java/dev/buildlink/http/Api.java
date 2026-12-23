@@ -3,7 +3,7 @@ package dev.buildlink.http;
 import java.util.Map;
 import java.util.Optional;
 
-/** Consultas do visualizador. */
+/** Consultas e ações do visualizador. */
 public interface Api {
     /**
      * Devolve o JSON da consulta, ou vazio quando nada mudou desde a última.
@@ -11,4 +11,11 @@ public interface Api {
      * @throws IllegalArgumentException quando a consulta é inválida
      */
     Optional<String> get(String path, Map<String, String> query) throws Exception;
+
+    /**
+     * Executa uma ação do jogador sobre uma proposta.
+     *
+     * @throws IllegalArgumentException quando a ação é inválida
+     */
+    void post(String path, String body) throws Exception;
 }

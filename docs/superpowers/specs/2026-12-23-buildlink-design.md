@@ -29,7 +29,7 @@ Navegador (web) ───┘
 ```
 
 - O servidor local liga ao abrir um mundo e desliga ao fechá-lo.
-- Leituras e escritas do mundo rodam na thread do servidor do jogo, em lotes, para não travar a partida.
+- Leituras e escritas do mundo rodam na thread do servidor do jogo. Uma proposta entra de uma vez, como no `/fill`, para nunca ficar pela metade.
 - Os blocos vêm do registro do jogo em execução, com seus estados (direção, metade etc.). Assim, os blocos de mods aparecem sem lista manual.
 
 ### Ferramentas da IA

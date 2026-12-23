@@ -9,7 +9,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
@@ -112,7 +114,7 @@ public final class ConnectionGameTests {
         URI uri = URI.create("http://127.0.0.1:" + connection.server().port() + "/api/region?radius=16&x="
                 + center.getX() + "&y=" + center.getY() + "&z=" + center.getZ());
         var response = CLIENT.sendAsync(HttpRequest.newBuilder(uri)
-                .header("Authorization", "Bearer " + connection.token()).build(), BodyHandlers.ofString());
+                .header("Authorization", "Bearer " + connection.viewerToken()).build(), BodyHandlers.ofString());
         helper.succeedWhen(() -> {
             helper.assertTrue(response.isDone(), "sem resposta");
             JsonObject region = JsonParser.parseString(response.join().body()).getAsJsonObject();
@@ -121,6 +123,32 @@ public final class ConnectionGameTests {
             helper.assertFalse(slab.get("solid").getAsBoolean(), "laje não cobre os vizinhos");
             helper.assertTrue(state(region, "minecraft:glass").get("translucent").getAsBoolean(), "vidro");
         });
+    }
+
+    /** Do pedido da IA ao mundo, passando pela aprovação na página. Só este teste usa as propostas da conexão. */
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS)
+    public static void buildsWhatThePlayerApproves(GameTestHelper helper) {
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        String edit = String.format("{\"title\":\"Teste\",\"operations\":[{\"op\":\"set\",\"block\":\"minecraft:gold_block\","
+                + "\"positions\":[[%d,%d,%d]]}]}", pos.getX(), pos.getY(), pos.getZ());
+        var connection = BuildLinkServer.connection().orElseThrow();
+        CompletableFuture<List<Integer>> decision = request("propose_edit", edit)
+                .thenApply(result -> JsonParser.parseString(result.getAsJsonArray("content").get(0).getAsJsonObject()
+                        .get("text").getAsString()).getAsJsonObject().get("id").getAsString())
+                .thenCompose(id -> approve(connection.mcpToken(), id).thenCompose(refused ->
+                        approve(connection.viewerToken(), id).thenApply(accepted -> List.of(refused, accepted))));
+        helper.succeedWhen(() -> {
+            helper.assertTrue(decision.isDone(), "sem resposta");
+            helper.assertValueEqual(decision.join(), List.of(401, 204), "a IA não aprova; o jogador, sim");
+            helper.assertBlockPresent(Blocks.GOLD_BLOCK, 1, 1, 1);
+        });
+    }
+
+    private static CompletableFuture<Integer> approve(String token, String id) {
+        URI uri = URI.create("http://127.0.0.1:" + BuildLinkServer.connection().orElseThrow().server().port()
+                + "/api/proposal/approve");
+        return CLIENT.sendAsync(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + token)
+                .POST(BodyPublishers.ofString(id)).build(), BodyHandlers.discarding()).thenApply(HttpResponse::statusCode);
     }
 
     private static JsonObject state(JsonObject region, String prefix) {
@@ -147,7 +175,7 @@ public final class ConnectionGameTests {
     private static CompletableFuture<JsonObject> request(String tool, String arguments) {
         var connection = BuildLinkServer.connection().orElseThrow();
         HttpRequest request = HttpRequest.newBuilder(URI.create(connection.server().mcpUrl()))
-                .header("Authorization", "Bearer " + connection.token())
+                .header("Authorization", "Bearer " + connection.mcpToken())
                 .POST(BodyPublishers.ofString("{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\""
                         + tool + "\",\"arguments\":" + arguments + "}}"))
                 .build();

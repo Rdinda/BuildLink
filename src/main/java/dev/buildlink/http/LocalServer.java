@@ -33,19 +33,24 @@ public final class LocalServer implements AutoCloseable {
 
     private final McpProtocol protocol;
     private final Api api;
-    private final String token;
-    private final byte[] authorization;
+    private final String viewerToken;
+    private final byte[] mcpAuthorization;
+    private final byte[] viewerAuthorization;
     private final Tickets tickets;
     private final HttpServer server;
     private final ExecutorService executor;
     private final Set<String> allowedOrigins;
 
-    /** A porta 0 escolhe uma porta livre. */
-    public LocalServer(int port, String token, McpProtocol protocol, Api api, Tickets tickets) throws IOException {
+    /**
+     * A porta 0 escolhe uma porta livre. As chaves são distintas para que a IA, que só tem a do MCP, não possa aprovar
+     * as próprias propostas.
+     */
+    public LocalServer(int port, String mcpToken, String viewerToken, McpProtocol protocol, Api api, Tickets tickets) throws IOException {
         this.protocol = protocol;
         this.api = api;
-        this.token = token;
-        this.authorization = ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+        this.viewerToken = viewerToken;
+        this.mcpAuthorization = authorization(mcpToken);
+        this.viewerAuthorization = authorization(viewerToken);
         this.tickets = tickets;
         this.server = HttpServer.create(
                 new InetSocketAddress(InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port), 0);
@@ -87,7 +92,7 @@ public final class LocalServer implements AutoCloseable {
             if (path.equals(SESSION_PATH)) {
                 openSession(exchange);
             } else if (path.equals(MCP_PATH) || path.startsWith(API_PREFIX)) {
-                if (!isAuthorized(exchange)) {
+                if (!isAuthorized(exchange, path.equals(MCP_PATH) ? mcpAuthorization : viewerAuthorization)) {
                     exchange.getResponseHeaders().set("WWW-Authenticate", "Bearer");
                     send(exchange, 401, null);
                 } else if (path.equals(MCP_PATH)) {
@@ -101,9 +106,13 @@ public final class LocalServer implements AutoCloseable {
         }
     }
 
-    private boolean isAuthorized(HttpExchange exchange) {
+    private static byte[] authorization(String token) {
+        return ("Bearer " + token).getBytes(StandardCharsets.UTF_8);
+    }
+
+    private static boolean isAuthorized(HttpExchange exchange, byte[] expected) {
         String given = exchange.getRequestHeaders().getFirst("Authorization");
-        return given != null && MessageDigest.isEqual(authorization, given.getBytes(StandardCharsets.UTF_8));
+        return given != null && MessageDigest.isEqual(expected, given.getBytes(StandardCharsets.UTF_8));
     }
 
     private void handleMcp(HttpExchange exchange) throws IOException {
@@ -124,7 +133,7 @@ public final class LocalServer implements AutoCloseable {
         send(exchange, response.isPresent() ? 200 : 202, response.orElse(null));
     }
 
-    /** Troca o código de uso único pelo token. */
+    /** Troca o código de uso único pela chave do visualizador. */
     private void openSession(HttpExchange exchange) throws IOException {
         if (!requireMethod(exchange, "POST")) {
             return;
@@ -135,18 +144,23 @@ public final class LocalServer implements AutoCloseable {
             return;
         }
         JsonObject session = new JsonObject();
-        session.addProperty("token", token);
+        session.addProperty("token", viewerToken);
         send(exchange, 200, session.toString());
     }
 
     private void handleApi(HttpExchange exchange, String path) throws IOException {
-        if (!requireMethod(exchange, "GET")) {
-            return;
-        }
+        String route = path.substring(API_PREFIX.length());
         int status;
         String body;
         try {
-            Optional<String> result = api.get(path.substring(API_PREFIX.length()), query(exchange.getRequestURI().getRawQuery()));
+            Optional<String> result = Optional.empty();
+            if ("POST".equals(exchange.getRequestMethod())) {
+                api.post(route, new String(exchange.getRequestBody().readNBytes(64), StandardCharsets.UTF_8));
+            } else if (requireMethod(exchange, "GET")) {
+                result = api.get(route, query(exchange.getRequestURI().getRawQuery()));
+            } else {
+                return;
+            }
             status = result.isPresent() ? 200 : 204;
             body = result.orElse(null);
         } catch (Exception e) {
