@@ -27,6 +27,7 @@ sourceSets.main.resources {
 }
 
 repositories {
+    mavenCentral()
     // Add here additional repositories if required by some of the dependencies below.
 }
 
@@ -36,6 +37,8 @@ base {
 
 // Mojang ships Java 21 to end users in 1.21.1, so mods should target Java 21.
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+def hotSwapPort = 5005
 
 neoForge {
     // Specify the version of NeoForge to use.
@@ -54,6 +57,16 @@ neoForge {
     runs {
         client {
             client()
+            // runClient -Pworld="nome da pasta": entra direto no mundo.
+            if (project.hasProperty('world')) {
+                programArguments.addAll '--quickPlaySingleplayer', project.property('world').toString()
+            }
+            // runClient -Photswap: permite trocar código com o jogo aberto (tarefa hotSwap).
+            if (project.hasProperty('hotswap')) {
+                jvmArguments.addAll(
+                        "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:${hotSwapPort}".toString(),
+                        '-XX:+AllowRedefinitionToAddDeleteMethods')
+            }
             // Comma-separated list of namespaces to load gametests from. Empty = all namespaces.
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
@@ -69,6 +82,10 @@ neoForge {
         // The gametest system is also enabled by default for other run configs under the /test command.
         gameTestServer {
             type = "gameTestServer"
+            // Pasta e porta próprias, para rodar mesmo com o jogo aberto.
+            gameDirectory = project.file('run-gametest')
+            systemProperty 'buildlink.port', '0'
+            systemProperty 'buildlink.dir', project.file('run-gametest/buildlink').absolutePath
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
@@ -105,6 +122,11 @@ neoForge {
             sourceSet(sourceSets.main)
         }
     }
+
+    unitTest {
+        enable()
+        testedMod = mods."${mod_id}"
+    }
 }
 
 // Sets up a dependency configuration called 'localRuntime'.
@@ -116,6 +138,9 @@ configurations {
 }
 
 dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     // Example optional mod dependency with JEI
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
     // compileOnly "mezz.jei:jei-${mc_version}-common-api:${jei_version}"
@@ -175,6 +200,23 @@ publishing {
             url "file://${project.projectDir}/repo"
         }
     }
+}
+
+// Compila e envia o código ao jogo aberto com runClient -Photswap.
+tasks.register('hotSwap', Exec) {
+    dependsOn 'classes'
+    executable = javaToolchains.launcherFor(java.toolchain).get().executablePath.asFile.path
+    args '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', file('tools/HotSwap.java').path, hotSwapPort,
+            sourceSets.main.java.classesDirectory.get().asFile.path
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}
+
+// Os testes de jogo só servem ao desenvolvimento.
+tasks.named('jar', Jar) {
+    exclude 'dev/buildlink/gametest/**', 'data/buildlink/structure/gametest_empty.nbt'
 }
 
 tasks.withType(JavaCompile).configureEach {

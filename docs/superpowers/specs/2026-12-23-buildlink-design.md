@@ -1,6 +1,6 @@
 # BuildLink: design
 
-Status: **rascunho, aguardando aprovação**
+Status: **aprovado em 2026-12-23**
 
 ## Objetivo
 
@@ -13,7 +13,7 @@ Permitir que uma IA crie e edite construções em um mundo de Minecraft aberto, 
 - Foco só em construções.
 - Interface web de gestão com visualização 3D que gira.
 
-## Propostas (a confirmar)
+## Confirmado com o design
 
 - **Versão:** 1.21.1.
 - **Prévia:** a IA cria uma proposta, que aparece como blocos fantasmas no jogo e na web. Só entra no mundo após confirmação.
@@ -52,7 +52,7 @@ A IA não aprova a própria proposta: isso fica com o jogador.
 
 ## Abordagens para o MCP
 
-1. **Camada pequena própria (recomendada):** HTTP e JSON-RPC dentro do mod. Menos dependências e menos risco de conflito em modpacks. Em troca, mantemos a parte do protocolo que usarmos. A verificar: qual servidor HTTP está disponível no Java distribuído com o jogo.
+1. **Camada pequena própria (escolhida):** HTTP e JSON-RPC dentro do mod. Menos dependências e menos risco de conflito em modpacks. Em troca, mantemos a parte do protocolo que usarmos. O Java oficial do Minecraft 1.21.1 inclui `jdk.httpserver`, então não há dependência extra.
 2. **SDK Java oficial do MCP:** protocolo pronto, mas traz bibliotecas que podem conflitar com outros mods.
 3. **Processo separado em Node.js:** isola o MCP do jogo, mas exige instalar e manter outro programa aberto.
 

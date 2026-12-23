@@ -1,3 +1,7 @@
 {
-  "buildlink.name": "BuildLink"
+  "buildlink.name": "BuildLink",
+  "buildlink.connection.on": "BuildLink is running at %s.",
+  "buildlink.connection.copy": "[Copy Claude Code command]",
+  "buildlink.connection.copy.hint": "The command includes your access key. Do not share it.",
+  "buildlink.connection.off": "The AI connection is off. Check logs/latest.log for the reason, then reopen the world."
 }
