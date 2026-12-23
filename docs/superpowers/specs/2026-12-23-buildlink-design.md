@@ -1,0 +1,69 @@
+# BuildLink: design
+
+Status: **rascunho, aguardando aprovação**
+
+## Objetivo
+
+Permitir que uma IA crie e edite construções em um mundo de Minecraft aberto, usando os blocos que aquele mundo realmente tem (inclusive os de modpacks), com prévia antes de aplicar.
+
+## Decidido
+
+- NeoForge, Minecraft 1.21, singleplayer.
+- Conexão da IA via MCP.
+- Foco só em construções.
+- Interface web de gestão com visualização 3D que gira.
+
+## Propostas (a confirmar)
+
+- **Versão:** 1.21.1.
+- **Prévia:** a IA cria uma proposta, que aparece como blocos fantasmas no jogo e na web. Só entra no mundo após confirmação.
+- **Desfazer:** toda aplicação guarda os blocos anteriores, inclusive dados de baús e similares.
+- **Fora do escopo inicial:** servidores multiplayer, mobs, inventário, redstone automática e controle do jogador.
+
+## Arquitetura
+
+```
+IA (cliente MCP) ──┐
+                   ├── HTTP em 127.0.0.1 ── mod BuildLink ── mundo aberto
+Navegador (web) ───┘
+```
+
+- O servidor local liga ao abrir um mundo e desliga ao fechá-lo.
+- Leituras e escritas do mundo rodam na thread do servidor do jogo, em lotes, para não travar a partida.
+- Os blocos vêm do registro do jogo em execução, com seus estados (direção, metade etc.). Assim, os blocos de mods aparecem sem lista manual.
+
+### Ferramentas da IA
+
+| Ferramenta | Função |
+|---|---|
+| `world_info` | Versão, mods, dimensão e posição do jogador |
+| `search_blocks` | Busca blocos disponíveis e seus estados |
+| `read_region` | Lê uma região limitada |
+| `propose_edit` | Cria uma proposta de construção, sem alterar o mundo |
+| `proposal_status` | Informa se foi aprovada, recusada ou aplicada |
+
+A IA não aprova a própria proposta: isso fica com o jogador.
+
+### Segurança
+
+- Escuta apenas em `127.0.0.1`.
+- Exige token e valida `Origin`, para que outros sites abertos no navegador não acessem o mundo.
+- Limites de tamanho por leitura e por proposta.
+
+## Abordagens para o MCP
+
+1. **Camada pequena própria (recomendada):** HTTP e JSON-RPC dentro do mod. Menos dependências e menos risco de conflito em modpacks. Em troca, mantemos a parte do protocolo que usarmos. A verificar: qual servidor HTTP está disponível no Java distribuído com o jogo.
+2. **SDK Java oficial do MCP:** protocolo pronto, mas traz bibliotecas que podem conflitar com outros mods.
+3. **Processo separado em Node.js:** isola o MCP do jogo, mas exige instalar e manter outro programa aberto.
+
+## Maior risco
+
+Mostrar na web os modelos e texturas de blocos de mods. Proposta: começar com cubos na cor aproximada de cada bloco e tratar os modelos reais em uma etapa própria.
+
+## Etapas
+
+1. Conectar a IA e ler versão, mods e blocos.
+2. Ler regiões e mostrá-las na web.
+3. Propostas com prévia, aprovação, aplicação e desfazer.
+4. Painel com histórico.
+5. Modelos e texturas reais na web.
