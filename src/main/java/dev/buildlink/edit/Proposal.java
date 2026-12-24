@@ -8,7 +8,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Mudanças que a IA sugeriu, com os ajustes do jogador. É imutável, então a thread de renderização pode lê-la.
+ * Mudanças que a IA sugeriu ou que vieram de um arquivo, com os ajustes do jogador. É imutável, então a thread de renderização pode lê-la.
  *
  * @param revision muda a cada ajuste
  * @param changes só as posições que mudam de fato
@@ -19,6 +19,8 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public record Proposal(int id, int revision, String title, ResourceKey<Level> dimension, Layout layout,
                        Map<BlockPos, BlockState> changes, int placed, int replaced, int removed, int containers) {
+    public static final int MAX_TITLE = 60;
+
     /** Vale para todos os mundos abertos nesta execução, para a página nunca confundir duas prévias. */
     private static final AtomicInteger LAST_REVISION = new AtomicInteger();
 

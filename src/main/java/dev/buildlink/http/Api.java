@@ -18,4 +18,11 @@ public interface Api {
      * @throws IllegalArgumentException quando a ação é inválida
      */
     void post(String path, String body) throws Exception;
+
+    /**
+     * Recebe um arquivo do jogador e devolve o JSON do resultado.
+     *
+     * @throws IllegalArgumentException quando o arquivo não serve
+     */
+    String upload(String path, Map<String, String> query, byte[] file) throws Exception;
 }

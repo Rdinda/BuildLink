@@ -449,21 +449,23 @@ public final class ProposalGameTests {
     @GameTest(template = TEMPLATE, batch = "largest")
     public static void appliesTheLargestProposal(GameTestHelper helper) {
         Map<BlockPos, BlockState> changes = new LinkedHashMap<>();
-        BlockPos corner = helper.absolutePos(A).above(100);
-        for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(31, 31, 31))) {
+        BlockPos corner = helper.absolutePos(A).above(60);
+        for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(31, 255, 31))) {
             changes.put(pos.immutable(), Blocks.STONE_BRICKS.defaultBlockState());
         }
         History history = new History();
         Proposals proposals = proposals(helper, history);
         Proposal proposal = proposals.propose("Maior", helper.getLevel(), changes);
+        long adjusting = System.nanoTime();
+        proposals.adjust(proposal.id(), layout -> layout.turned(1));
         long start = System.nanoTime();
         proposals.approve(proposal.id());
         long applied = System.nanoTime();
         CompoundTag saved = history.save(new CompoundTag(), helper.getLevel().registryAccess()).copy();
         long encoded = System.nanoTime();
         proposals.undo(proposal.id());
-        BuildLink.LOGGER.info("{} blocos: aplicar {} ms, guardar {} ms e {} KB, desfazer {} ms", changes.size(),
-                (applied - start) / 1_000_000, (encoded - applied) / 1_000_000, saved.sizeInBytes() / 1024,
+        BuildLink.LOGGER.info("{} blocos: girar {} ms, aplicar {} ms, guardar {} ms e {} KB, desfazer {} ms", changes.size(),
+                (start - adjusting) / 1_000_000, (applied - start) / 1_000_000, (encoded - applied) / 1_000_000, saved.sizeInBytes() / 1024,
                 (System.nanoTime() - encoded) / 1_000_000);
         helper.assertTrue(helper.getLevel().getBlockState(corner).isAir(), "deve voltar a ser ar");
         helper.succeed();

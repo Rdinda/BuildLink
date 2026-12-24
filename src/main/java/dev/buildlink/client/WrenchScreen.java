@@ -3,6 +3,8 @@ package dev.buildlink.client;
 import dev.buildlink.edit.History;
 import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
+import java.nio.file.Path;
+import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -15,7 +17,7 @@ final class WrenchScreen extends Screen {
     private static final int MARGIN = 8;
     private static final int WIDTH = 164;
     private static final int ROW = 24;
-    private static final int HEIGHT = MARGIN * 2 + 14 + ROW * 6 + 20;
+    private static final int HEIGHT = MARGIN * 2 + 14 + ROW * 7 + 20;
     private static final int PANEL_COLOR = 0xE01B2126;
     private static final int TEXT_COLOR = 0xFFE8ECEF;
     private static final int MUTED_COLOR = 0xFFA9B4BC;
@@ -49,8 +51,9 @@ final class WrenchScreen extends Screen {
             add("adjust", null, left, row(1), half, () -> Wrench.run(proposals -> proposals.reopen(id)));
             add("undo", null, left + half + 4, row(1), half, () -> Wrench.run(proposals -> proposals.undo(id)));
         }
-        add("history", null, left, row(5), half, () -> minecraft.setScreen(new HistoryScreen()));
-        add("close", null, left + half + 4, row(5), half, this::onClose);
+        add("import", null, left, row(5), half, SchematicPicker::open);
+        add("history", null, left + half + 4, row(5), half, () -> minecraft.setScreen(new HistoryScreen()));
+        add("close", null, left, row(6), inner, this::onClose);
     }
 
     /** Com símbolo, o nome vira dica e é o que o narrador lê. */
@@ -70,6 +73,12 @@ final class WrenchScreen extends Screen {
 
     private static void resize(Axis axis, int amount) {
         Wrench.adjust((proposals, id) -> proposals.adjust(id, layout -> layout.resized(axis, amount)));
+    }
+
+    /** Também dá para soltar o arquivo sobre a janela do jogo. */
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        SchematicPicker.load(files.getFirst());
     }
 
     /** A prévia também muda pela página e pela IA. */
@@ -103,7 +112,7 @@ final class WrenchScreen extends Screen {
             label(graphics, Component.translatable("buildlink.wrench.size.x", pending.layout().size().getX()), 1);
             label(graphics, Component.translatable("buildlink.wrench.size.z", pending.layout().size().getZ()), 2);
             label(graphics, Component.translatable("buildlink.wrench.size.y", pending.layout().size().getY()), 3);
-            graphics.drawWordWrap(font, Component.translatable("buildlink.wrench.hint"), left, row(6), WIDTH - MARGIN * 2, MUTED_COLOR);
+            graphics.drawWordWrap(font, Component.translatable("buildlink.wrench.hint"), left, row(7), WIDTH - MARGIN * 2, MUTED_COLOR);
         } else if (undoable == null) {
             graphics.drawWordWrap(font, Component.translatable("buildlink.wrench.empty"), left, row(1), WIDTH - MARGIN * 2, MUTED_COLOR);
         }

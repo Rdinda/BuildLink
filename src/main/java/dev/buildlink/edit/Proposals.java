@@ -21,6 +21,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -71,7 +72,11 @@ public final class Proposals {
         if (requested.isEmpty()) {
             throw new IllegalArgumentException("A proposta não tem blocos");
         }
-        Proposal proposal = prepare(history.nextId(), title, level, Layout.of(requested));
+        return propose(title, level, Layout.of(requested));
+    }
+
+    public Proposal propose(String title, ServerLevel level, Layout layout) {
+        Proposal proposal = prepare(history.nextId(), title, level, layout);
         history.useId(proposal.id());
         pending().ifPresent(previous -> history.add(previous, Proposal.State.SUPERSEDED));
         history.setPending(proposal);
@@ -316,9 +321,16 @@ public final class Proposals {
         for (BlockPos pos : positions) {
             if (!isLoaded(level, pos)) {
                 throw new IllegalStateException("Parte da construção está longe demais, em " + pos.toShortString()
-                        + ". O jogador precisa chegar mais perto.");
+                        + ". O jogador precisa chegar mais perto ou aumentar a distância de renderização.");
             }
         }
+    }
+
+    /** Se toda a área da construção está carregada. */
+    public static boolean isLoaded(ServerLevel level, Layout layout) {
+        BlockPos max = layout.min().offset(layout.size()).offset(-1, -1, -1);
+        return ChunkPos.rangeClosed(new ChunkPos(layout.min()), new ChunkPos(max))
+                .allMatch(chunk -> level.getChunkSource().getChunkNow(chunk.x, chunk.z) != null);
     }
 
     private static boolean isLoaded(ServerLevel level, BlockPos pos) {

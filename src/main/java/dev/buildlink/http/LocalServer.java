@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.buildlink.mcp.McpProtocol;
+import dev.buildlink.schematic.SchematicReader;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetAddress;
@@ -21,9 +22,11 @@ import java.util.concurrent.Executors;
 /** Servidor acessível apenas neste computador: MCP, consultas do visualizador e a própria página. */
 public final class LocalServer implements AutoCloseable {
     static final int MAX_BODY_BYTES = 1024 * 1024;
+    private static final int MAX_UPLOAD_BYTES = SchematicReader.MAX_FILE_BYTES;
 
     private static final String MCP_PATH = "/mcp";
     private static final String API_PREFIX = "/api/";
+    private static final String UPLOAD_PREFIX = "upload/";
     private static final String SESSION_PATH = "/api/session";
     private static final String PAGE_ROOT = "/buildlink-web";
     private static final Map<String, String> CONTENT_TYPES = Map.of(
@@ -154,7 +157,13 @@ public final class LocalServer implements AutoCloseable {
         String body;
         try {
             Optional<String> result = Optional.empty();
-            if ("POST".equals(exchange.getRequestMethod())) {
+            if ("POST".equals(exchange.getRequestMethod()) && route.startsWith(UPLOAD_PREFIX)) {
+                byte[] file = exchange.getRequestBody().readNBytes(MAX_UPLOAD_BYTES + 1);
+                if (file.length > MAX_UPLOAD_BYTES) {
+                    throw new IllegalArgumentException("O arquivo passa de " + MAX_UPLOAD_BYTES / 1024 / 1024 + " MB");
+                }
+                result = Optional.of(api.upload(route.substring(UPLOAD_PREFIX.length()), query(exchange.getRequestURI().getRawQuery()), file));
+            } else if ("POST".equals(exchange.getRequestMethod())) {
                 api.post(route, new String(exchange.getRequestBody().readNBytes(64), StandardCharsets.UTF_8));
             } else if (requireMethod(exchange, "GET")) {
                 result = api.get(route, query(exchange.getRequestURI().getRawQuery()));

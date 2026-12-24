@@ -30,6 +30,8 @@ public final class History extends SavedData {
     /** Limites separados, para a IA não expulsar construções do histórico propondo muitas vezes. */
     private static final int MAX_APPLIED = 20;
     private static final int MAX_OTHERS = 20;
+    /** Soma por grupo, para construções enormes não ocuparem a memória do jogo. A mais recente sempre fica. */
+    private static final int MAX_BLOCKS = 1_000_000;
 
     /** Do mais antigo ao mais recente. A lista é imutável, porque a tela do jogo a lê de outra thread. */
     private volatile List<Entry> entries = List.of();
@@ -185,7 +187,16 @@ public final class History extends SavedData {
     private static void trim(List<Entry> entries, boolean applied, int limit) {
         List<Entry> group = entries.stream()
                 .filter(entry -> (entry.state() == Proposal.State.APPLIED) == applied).toList();
-        entries.removeAll(group.subList(0, Math.max(0, group.size() - limit)));
+        int kept = 0;
+        long blocks = 0;
+        for (Entry entry : group.reversed()) {
+            blocks += entry.placed() + entry.replaced() + entry.removed();
+            if (kept == limit || kept > 0 && blocks > MAX_BLOCKS) {
+                break;
+            }
+            kept++;
+        }
+        entries.removeAll(group.subList(0, group.size() - kept));
     }
 
     private static Entry encode(Proposal proposal, Proposal.State state, CompoundTag data) {

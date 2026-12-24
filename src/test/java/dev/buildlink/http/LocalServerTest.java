@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.buildlink.mcp.McpProtocol;
+import dev.buildlink.schematic.SchematicReader;
 import java.io.IOException;
 import java.net.BindException;
 import java.net.URI;
@@ -44,6 +45,11 @@ class LocalServerTest {
                 throw new IllegalArgumentException("inválido");
             }
             lastPost = path + " " + body;
+        }
+
+        @Override
+        public String upload(String path, Map<String, String> query, byte[] file) {
+            return "{\"recebido\":\"" + path + " " + query.get("name") + " " + file.length + "\"}";
         }
     };
     private String lastPost = "";
@@ -115,6 +121,17 @@ class LocalServerTest {
         assertEquals("aprovar 7", lastPost);
         assertEquals(400, send(api("invalido").POST(BodyPublishers.ofString("7"))).statusCode());
         assertEquals(401, send(HttpRequest.newBuilder(uri("/api/eco"))).statusCode());
+    }
+
+    @Test
+    void receivesFilesUpToTheLimit() throws Exception {
+        assertEquals("{\"recebido\":\"casa a b.schem 100000\"}",
+                send(api("upload/casa?name=a%20b.schem").POST(BodyPublishers.ofByteArray(new byte[100_000]))).body());
+        HttpResponse<String> refused = send(api("upload/casa?name=x")
+                .POST(BodyPublishers.ofByteArray(new byte[SchematicReader.MAX_FILE_BYTES + 1])));
+        assertEquals(400, refused.statusCode());
+        assertTrue(refused.body().contains("32 MB"));
+        assertEquals(401, send(post("x").uri(uri("/api/upload/casa?name=x"))).statusCode());
     }
 
     @Test

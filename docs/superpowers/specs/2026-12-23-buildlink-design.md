@@ -46,7 +46,16 @@ A IA não aprova a própria proposta: isso fica com o jogador.
 
 ### Histórico
 
-Um `SavedData` do mundo (`data/buildlink_history.dat`) guarda a prévia atual, as últimas 20 construções aplicadas e as últimas 20 desfeitas, recusadas ou trocadas. Ele acompanha o mundo em cópias e é salvo com ele, e também logo após cada aprovação, porque o jogo grava os blocos antes do salvamento automático. Depois de uma queda, o histórico pode ainda mostrar como construída uma obra que acabou de ser desfeita; desfazê-la de novo não muda nada.
+Um `SavedData` do mundo (`data/buildlink_history.dat`) guarda a prévia atual, as últimas 20 construções aplicadas e as últimas 20 desfeitas, recusadas ou trocadas, até 1 milhão de blocos em cada grupo. Ele acompanha o mundo em cópias e é salvo com ele, e também logo após cada aprovação, porque o jogo grava os blocos antes do salvamento automático. Depois de uma queda, o histórico pode ainda mostrar como construída uma obra que acabou de ser desfeita; desfazê-la de novo não muda nada.
+
+### Importação de arquivos
+
+O jogador importa `.schem`, `.litematic`, `.nbt` e `.schematic` pela página ou pelo menu da chave. O formato é reconhecido pelo conteúdo, e o arquivo vira uma proposta comum, então prévia, ajustes, aprovação e histórico são os mesmos.
+
+- Os blocos passam pelo conversor de versões do próprio jogo. Os arquivos antigos, com blocos por número, são remontados como chunks da 1.12 para usar a mesma conversão dos mundos antigos.
+- Só entram estados de bloco. Dados de baús, placas e blocos de comando ficam de fora: exigiriam mudar propostas e histórico, e um arquivo baixado poderia trazer comandos.
+- Limites: 32 MB por arquivo, 512 MB depois de descompactado e 262.144 blocos. O da IA continua em 32.768.
+- Só a chave do visualizador envia arquivos; a da IA, não.
 
 ### Segurança
 

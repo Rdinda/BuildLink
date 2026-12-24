@@ -147,6 +147,21 @@ export async function decide(action: Action, id: number, details = ''): Promise<
   await send(`proposal/${action}`, { method: 'POST', body: `${id} ${details}`.trim() });
 }
 
+export interface Imported {
+  id: number;
+  /** Blocos que não existem neste jogo, por nome, e quantos eram. */
+  ignored: Record<string, number>;
+}
+
+const MAX_FILE_MB = 32;
+
+/** O jogo reconhece o formato pelo conteúdo e coloca a prévia na frente do jogador. */
+export async function importSchematic(file: File): Promise<Imported> {
+  if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Rejected(`O arquivo passa de ${MAX_FILE_MB} MB`);
+  const query = new URLSearchParams({ name: file.name });
+  return (await send(`upload/schematic?${query}`, { method: 'POST', body: file })).json();
+}
+
 function decode(base64: string): ArrayBuffer {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)).buffer;
 }

@@ -122,12 +122,18 @@ public final class Wrench {
         Proposals proposals = proposals().get();
         minecraft.getSingleplayerServer().submit(() -> action.accept(proposals)).exceptionally(error -> {
             Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-            minecraft.execute(() -> {
-                if (minecraft.player != null) {
-                    minecraft.player.displayClientMessage(Component.literal(String.valueOf(cause.getMessage())), true);
-                }
-            });
+            tell(Component.literal(String.valueOf(cause.getMessage())));
             return null;
+        });
+    }
+
+    /** Aviso curto acima da barra de itens. */
+    static void tell(Component message) {
+        Minecraft minecraft = Minecraft.getInstance();
+        minecraft.execute(() -> {
+            if (minecraft.player != null) {
+                minecraft.player.displayClientMessage(message, true);
+            }
         });
     }
 

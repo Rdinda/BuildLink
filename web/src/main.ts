@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
-  decide, fetchProposal, fetchRegion, fetchSkin, fetchWorld, openSession, Rejected, Unauthorized,
-  type Action, type HistoryEntry, type Player, type ProposalSummary, type Region,
+  decide, fetchProposal, fetchRegion, fetchSkin, fetchWorld, importSchematic, openSession, Rejected, Unauthorized,
+  type Action, type HistoryEntry, type Imported, type Player, type ProposalSummary, type Region,
 } from './api';
 import { MoveArrows, type Step } from './arrows';
 import { Character } from './character';
@@ -22,6 +22,8 @@ const centerButton = element<HTMLButtonElement>('center');
 const proposalPanel = element('proposal');
 const approveButton = element<HTMLButtonElement>('approve');
 const rejectButton = element<HTMLButtonElement>('reject');
+const importButton = element<HTMLButtonElement>('import');
+const importFile = element<HTMLInputElement>('import-file');
 const historyPanel = element<HTMLDetailsElement>('history');
 const historyActions = element<HTMLFieldSetElement>('history-actions');
 const adjustments = element<HTMLFieldSetElement>('adjustments');
@@ -65,6 +67,8 @@ let pending: ProposalSummary | null = null;
 let ghostRevision: number | undefined;
 /** Há um erro de ação na tela, que a próxima ação deve tirar. */
 let problemShown = false;
+/** O último arquivo importado, para avisar o que ficou de fora enquanto a prévia dele estiver aberta. */
+let imported: Imported | undefined;
 let character: Character | undefined;
 let skinId = '';
 /** Muda a cada troca de área, para descartar respostas atrasadas. */
@@ -143,19 +147,45 @@ async function showProposal(): Promise<void> {
   ].filter(Boolean).join(', ');
   element('proposal-warning').textContent = pending.containers > 0
     ? `Afeta ${plural(pending.containers, 'bloco com conteúdo', 'blocos com conteúdo')}, como baús.` : '';
+  element('proposal-ignored').textContent = imported?.id === pending.id ? describeIgnored(imported) : '';
 }
 
-/** Envia a decisão e atualiza a tela. Os botões ficam travados até o jogo responder. */
-async function act(action: Action, target: ProposalSummary | HistoryEntry | null, details = ''): Promise<void> {
-  if (!target || approveButton.disabled) return;
+const MAX_NAMES = 3;
+
+function describeIgnored({ ignored }: Imported): string {
+  const names = Object.keys(ignored);
+  if (names.length === 0) return '';
+  const total = Object.values(ignored).reduce((sum, count) => sum + count, 0);
+  return `${plural(total, 'bloco ficou', 'blocos ficaram')} de fora, sem equivalente neste jogo: ${
+    names.slice(0, MAX_NAMES).join(', ')}${names.length > MAX_NAMES ? '…' : ''}`;
+}
+
+function act(action: Action, target: ProposalSummary | HistoryEntry | null, details = ''): Promise<void> {
+  return target ? run(() => decide(action, target.id, details)) : Promise.resolve();
+}
+
+async function importFrom(file: File | undefined): Promise<void> {
+  if (!file) return;
+  await run(async () => {
+    status.textContent = `Lendo ${file.name}…`;
+    imported = await importSchematic(file);
+    // A leitura da área, logo depois, tira o aviso.
+    version = undefined;
+  });
+  if (pending && pending.id === imported?.id) viewProposal();
+}
+
+/** Faz o pedido e atualiza a tela. Os botões ficam travados até o jogo responder. */
+async function run(task: () => Promise<void>): Promise<void> {
+  if (approveButton.disabled) return;
   const focused = document.activeElement;
-  const buttons = [approveButton, rejectButton, adjustments, historyActions];
+  const buttons = [approveButton, rejectButton, adjustments, historyActions, importButton];
   buttons.forEach((button) => (button.disabled = true));
   let problem = '';
   // Reler a área tira da tela o erro da ação anterior.
   if (problemShown) version = undefined;
   try {
-    await decide(action, target.id, details);
+    await task();
   } catch (error) {
     problem = error instanceof Rejected ? error.message : 'O jogo não respondeu. Confira no jogo antes de tentar de novo.';
   }
@@ -279,12 +309,24 @@ canvas.addEventListener('pointermove', (event) => {
   canvas.style.cursor = arrow ? 'pointer' : '';
   if (arrows.hover(arrow)) render();
 });
-element('show-proposal').addEventListener('click', () => {
+function viewProposal(): void {
   ghost.geometry.computeBoundingSphere();
   const { center: middle, radius } = ghost.geometry.boundingSphere!;
   controls.target.copy(middle).add(ghost.position);
   camera.position.copy(controls.target).add(new THREE.Vector3(0.9, 0.8, 1.1).multiplyScalar(radius * 1.6 + 2));
   controls.update();
+}
+element('show-proposal').addEventListener('click', viewProposal);
+importButton.addEventListener('click', () => importFile.click());
+importFile.addEventListener('change', () => {
+  void importFrom(importFile.files?.[0]);
+  // Para o mesmo arquivo poder ser escolhido de novo.
+  importFile.value = '';
+});
+addEventListener('dragover', (event) => event.preventDefault());
+addEventListener('drop', (event) => {
+  event.preventDefault();
+  void importFrom(event.dataTransfer?.files[0]);
 });
 controls.addEventListener('change', render);
 addEventListener('resize', resize);

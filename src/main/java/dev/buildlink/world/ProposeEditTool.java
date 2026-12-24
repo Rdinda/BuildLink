@@ -13,7 +13,6 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 
 public final class ProposeEditTool implements McpTool {
-    private static final int MAX_TITLE = 60;
     private static final String SCHEMA = """
             {"type": "object", "additionalProperties": false, "required": ["title", "operations"], "properties": {
               "title": {"type": "string", "maxLength": 60, "description": "Nome curto da construção, mostrado ao jogador."},
@@ -68,8 +67,8 @@ public final class ProposeEditTool implements McpTool {
     @Override
     public JsonElement call(JsonObject arguments) throws Exception {
         String title = arguments.get("title") instanceof JsonPrimitive value ? value.getAsString().strip() : "";
-        if (title.isEmpty() || title.length() > MAX_TITLE) {
-            throw new IllegalArgumentException("title deve ter de 1 a " + MAX_TITLE + " caracteres");
+        if (title.isEmpty() || title.length() > Proposal.MAX_TITLE) {
+            throw new IllegalArgumentException("title deve ter de 1 a " + Proposal.MAX_TITLE + " caracteres");
         }
         if (!(arguments.get("operations") instanceof JsonArray operations)) {
             throw new IllegalArgumentException("operations deve ser uma lista");

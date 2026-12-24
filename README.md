@@ -2,7 +2,7 @@
 
 Mod NeoForge para Minecraft 1.21.1 (singleplayer) que vai conectar uma IA ao mundo aberto, via MCP, para criar e editar construções.
 
-> Estado atual: a IA se conecta ao mundo aberto e lê versão, mods, blocos e regiões, propõe construções e só as aplica com a sua aprovação. O navegador mostra o mundo e a prévia em 3D. Veja o [design](docs/superpowers/specs/2026-12-23-buildlink-design.md).
+> Estado atual: a IA se conecta ao mundo aberto e lê versão, mods, blocos e regiões, propõe construções e só as aplica com a sua aprovação. Também importa construções prontas de arquivos. O navegador mostra o mundo e a prévia em 3D. Veja o [design](docs/superpowers/specs/2026-12-23-buildlink-design.md).
 
 ## Conectar a IA
 
@@ -33,7 +33,7 @@ Quando a IA propõe algo, a prévia aparece no jogo em blocos translúcidos. O v
 
 Clique em **[Aprovar]** ou **[Recusar]** no chat, ou use os botões do visualizador. Depois de aprovar, **[Desfazer]** traz de volta o que havia antes, inclusive o conteúdo de baús, sem mexer nos blocos que você trocou depois.
 
-Há uma proposta por vez: uma nova substitui a anterior. As últimas 20 aplicadas podem ser desfeitas, da mais recente para a mais antiga, até você fechar o mundo.
+Há uma proposta por vez: uma nova substitui a anterior, que continua no histórico.
 
 ### Mover, girar e mudar o tamanho
 
@@ -61,7 +61,24 @@ O histórico fica salvo com o mundo: dá para desfazer ou ajustar uma construç�
 - **Desfazer** funciona em qualquer construção da lista, desde que nenhuma posterior tenha mexido nos mesmos blocos.
 - **Trazer de volta** devolve à prévia algo que você desfez ou recusou, ou que a IA trocou por outra proposta.
 - Ficam guardadas as últimas 20 construções aplicadas e as últimas 20 que não estão no mundo.
+- Construções enormes contam mais: cada grupo guarda até 1 milhão de blocos no total.
 - Se você remover um mod, as construções com blocos dele continuam na lista, mas só para consulta.
+
+### Importar um arquivo
+
+Na página, clique em **Importar construção** ou solte o arquivo sobre ela. No jogo, use o botão **Importar** do menu da chave, ou solte o arquivo na janela com o menu aberto. A prévia aparece na sua frente e pode ser movida, girada, redimensionada, aprovada e desfeita como as da IA.
+
+| Extensão | De onde vem |
+|---|---|
+| `.schem` | WorldEdit e FAWE, versões 1 a 3 do formato |
+| `.litematic` | Litematica, inclusive com várias regiões |
+| `.nbt` | Bloco de estrutura do jogo e Create |
+| `.schematic` | MCEdit e WorldEdit até a 1.12, com blocos por número |
+
+- O limite é de 262.144 blocos, sem contar o ar, e 32 MB por arquivo. Perto do limite, o jogo para por 1 a 2 segundos a cada ajuste e ao aprovar.
+- Blocos de versões antigas são convertidos. Os que não existem no seu jogo, por falta do mod ou por serem de uma versão mais nova, ficam de fora, e um aviso diz quais.
+- Só os blocos são importados: baús chegam vazios, placas sem texto, e quadros e suportes de armadura não vêm.
+- O ar do arquivo é ignorado, então o terreno que já ocupa o lugar continua lá, inclusive dentro da construção.
 
 ### Quem pode aprovar
 

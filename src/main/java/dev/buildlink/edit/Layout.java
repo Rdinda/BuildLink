@@ -16,9 +16,11 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
 /**
  * A construção proposta e os ajustes do jogador. É imutável e sempre recalculada a partir do original, então diminuir e
- * aumentar de novo, ou dar uma volta completa, devolve exatamente o que a IA propôs.
+ * aumentar de novo, ou dar uma volta completa, devolve exatamente a proposta inicial.
  */
 public final class Layout {
+    /** Vale para arquivos importados e para o que o jogador aumenta. O limite da IA é menor, em {@link EditParser}. */
+    public static final int MAX_BLOCKS = 262_144;
     private static final int MAX_GROWTH = 64;
     /** Peso que impede repetir ou cortar portas, camas, baús e outros blocos que só funcionam inteiros. */
     private static final int WHOLE = 1_000_000;
@@ -166,8 +168,8 @@ public final class Layout {
             int offset = i;
             slices.get(i).forEach((pos, state) -> result.put(pos.relative(axis, offset), state));
         }
-        if (result.size() > EditParser.MAX_BLOCKS) {
-            throw new IllegalArgumentException("Passaria do limite de " + EditParser.MAX_BLOCKS + " blocos");
+        if (result.size() > MAX_BLOCKS) {
+            throw new IllegalArgumentException("Passaria do limite de " + MAX_BLOCKS + " blocos");
         }
         return new Piece(result, piece.size().relative(axis, amount));
     }

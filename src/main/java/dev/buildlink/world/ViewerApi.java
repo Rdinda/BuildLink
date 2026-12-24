@@ -80,6 +80,20 @@ public final class ViewerApi implements Api {
         });
     }
 
+    @Override
+    public String upload(String path, Map<String, String> query, byte[] file) throws Exception {
+        if (!path.equals("schematic")) {
+            throw new IllegalArgumentException("Envio desconhecido: " + path);
+        }
+        SchematicImport.Result result = SchematicImport.run(server, proposals, query.getOrDefault("name", ""), file);
+        JsonObject ignored = new JsonObject();
+        result.ignored().forEach(ignored::addProperty);
+        JsonObject json = new JsonObject();
+        json.addProperty("id", result.proposal().id());
+        json.add("ignored", ignored);
+        return json.toString();
+    }
+
     private static int number(String[] words, int index) {
         try {
             int number = Integer.parseInt(words[index]);

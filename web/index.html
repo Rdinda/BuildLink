@@ -22,6 +22,8 @@
           </select>
         </label>
         <button id="center" type="button" disabled>Centralizar no jogador</button>
+        <button id="import" type="button" title="Aceita .schem, .schematic, .litematic e .nbt. Você também pode soltar o arquivo na página.">Importar construção</button>
+        <input id="import-file" type="file" accept=".schem,.schematic,.litematic,.nbt" hidden />
       </header>
       <p id="status" role="status">Conectando ao jogo…</p>
       <details id="history">
@@ -35,6 +37,7 @@
       <h2 id="proposal-title"></h2>
       <p id="proposal-summary"></p>
       <p id="proposal-warning" class="warning"></p>
+      <p id="proposal-ignored" class="warning"></p>
       <fieldset id="adjustments">
         <legend>Ajustes</legend>
         <div class="row">
