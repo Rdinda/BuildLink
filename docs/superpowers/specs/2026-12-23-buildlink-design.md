@@ -69,9 +69,17 @@ O jogador importa `.schem`, `.litematic`, `.nbt` e `.schematic` pela página ou 
 2. **SDK Java oficial do MCP:** protocolo pronto, mas traz bibliotecas que podem conflitar com outros mods.
 3. **Processo separado em Node.js:** isola o MCP do jogo, mas exige instalar e manter outro programa aberto.
 
-## Maior risco
+## Modelos e texturas na web
 
-Mostrar na web os modelos e texturas de blocos de mods. Proposta: começar com cubos na cor aproximada de cada bloco e tratar os modelos reais em uma etapa própria.
+O maior risco era mostrar os blocos de mods, que podem trocar o modelo de um bloco por código próprio. Reproduzir isso na página seria refazer cada mod, então quem monta as faces é o jogo aberto, e a página só as desenha.
+
+- A área é copiada na thread do servidor e montada fora dela, com os modelos que o jogo carregou. Cor de bioma, sombras e formas que dependem dos vizinhos vêm prontas.
+- Baús, camas, placas e outros blocos com desenho próprio são desenhados pelo jogo em um coletor, na thread de desenho. Textos, brilhos e raios ficam de fora.
+- Alguns mods esvaziam o modelo e desenham as peças direto na placa de vídeo. Nesse caso vale o modelo original do bloco, parado.
+- Um bloco que falha vira caixas com a textura das partículas, sem esconder o resto da área.
+- A resposta é binária: um cabeçalho em JSON, as faces e uma imagem só com as texturas usadas.
+- Acima de 6 milhões de vértices, cerca de 140 MB, só uma parte aparece, e a página avisa.
+- Sem parte gráfica, como no servidor de testes, a resposta traz só o cabeçalho.
 
 ## Etapas
 

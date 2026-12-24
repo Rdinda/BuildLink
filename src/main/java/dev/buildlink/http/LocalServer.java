@@ -1,6 +1,7 @@
 package dev.buildlink.http;
 
 import com.google.gson.JsonObject;
+import com.mojang.logging.LogUtils;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import dev.buildlink.mcp.McpProtocol;
@@ -18,9 +19,11 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.slf4j.Logger;
 
 /** Servidor acessível apenas neste computador: MCP, consultas do visualizador e a própria página. */
 public final class LocalServer implements AutoCloseable {
+    private static final Logger LOGGER = LogUtils.getLogger();
     static final int MAX_BODY_BYTES = 1024 * 1024;
     private static final int MAX_UPLOAD_BYTES = SchematicReader.MAX_FILE_BYTES;
 
@@ -154,9 +157,9 @@ public final class LocalServer implements AutoCloseable {
     private void handleApi(HttpExchange exchange, String path) throws IOException {
         String route = path.substring(API_PREFIX.length());
         int status;
-        String body;
+        Reply body;
         try {
-            Optional<String> result = Optional.empty();
+            Optional<Reply> result = Optional.empty();
             if ("POST".equals(exchange.getRequestMethod()) && route.startsWith(UPLOAD_PREFIX)) {
                 byte[] file = exchange.getRequestBody().readNBytes(MAX_UPLOAD_BYTES + 1);
                 if (file.length > MAX_UPLOAD_BYTES) {
@@ -173,12 +176,20 @@ public final class LocalServer implements AutoCloseable {
             status = result.isPresent() ? 200 : 204;
             body = result.orElse(null);
         } catch (Exception e) {
+            boolean expected = e instanceof IllegalArgumentException || e instanceof IllegalStateException;
+            if (!expected) {
+                LOGGER.warn("A consulta {} da página falhou", route, e);
+            }
             JsonObject error = new JsonObject();
             error.addProperty("error", e.getMessage());
             status = e instanceof IllegalArgumentException ? 400 : 503;
-            body = error.toString();
+            body = Reply.json(error);
         }
-        send(exchange, status, body);
+        if (body == null) {
+            send(exchange, status, null);
+        } else {
+            sendBytes(exchange, status, body.type(), body.body());
+        }
     }
 
     private static void sendPage(HttpExchange exchange, String path) throws IOException {

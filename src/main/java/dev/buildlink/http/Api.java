@@ -6,11 +6,11 @@ import java.util.Optional;
 /** Consultas e ações do visualizador. */
 public interface Api {
     /**
-     * Devolve o JSON da consulta, ou vazio quando nada mudou desde a última.
+     * Responde à consulta, ou devolve vazio quando nada mudou desde a última.
      *
      * @throws IllegalArgumentException quando a consulta é inválida
      */
-    Optional<String> get(String path, Map<String, String> query) throws Exception;
+    Optional<Reply> get(String path, Map<String, String> query) throws Exception;
 
     /**
      * Executa uma ação do jogador sobre uma proposta.
@@ -20,9 +20,9 @@ public interface Api {
     void post(String path, String body) throws Exception;
 
     /**
-     * Recebe um arquivo do jogador e devolve o JSON do resultado.
+     * Recebe um arquivo do jogador e responde com o resultado.
      *
      * @throws IllegalArgumentException quando o arquivo não serve
      */
-    String upload(String path, Map<String, String> query, byte[] file) throws Exception;
+    Reply upload(String path, Map<String, String> query, byte[] file) throws Exception;
 }

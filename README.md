@@ -86,7 +86,9 @@ A chave de acesso da IA não serve para aprovar. A página usa outra, que muda a
 
 ## Ver o mundo em 3D
 
-Com um mundo aberto, digite `/buildlink` no chat e clique em **[Abrir visualizador 3D]**. A página mostra a área em volta de você, com seu personagem e a skin que o jogo está usando, e se atualiza sozinha a cada 2 segundos. Os blocos aparecem com a cor e o formato aproximados, ainda sem texturas.
+Com um mundo aberto, digite `/buildlink` no chat e clique em **[Abrir visualizador 3D]**. A página mostra a área em volta de você, com seu personagem e a skin que o jogo está usando, e se atualiza sozinha a cada 2 segundos. Os blocos aparecem com os modelos e as texturas do jogo aberto, inclusive os de mods e do seu pacote de recursos.
+
+Alguns detalhes desenhados por código próprio ainda não aparecem: o texto das placas, animações e peças que giram dentro de máquinas, como a roda da roda-d'água do Create. Blocos que a página não consegue desenhar viram caixas com a textura mais próxima. Uma mudança só no conteúdo de um bloco, como a estampa de um estandarte ou as peças de um cabo do Applied Energistics, aparece quando algum bloco da área mudar.
 
 Arraste para girar, use a roda do mouse para aproximar e o botão direito para mover.
 

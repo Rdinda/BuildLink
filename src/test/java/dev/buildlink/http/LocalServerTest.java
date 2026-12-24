@@ -14,6 +14,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -30,9 +33,10 @@ class LocalServerTest {
     private final HttpClient client = HttpClient.newHttpClient();
     private final Api api = new Api() {
         @Override
-        public Optional<String> get(String path, Map<String, String> query) {
+        public Optional<Reply> get(String path, Map<String, String> query) {
             return switch (path) {
-                case "eco" -> Optional.of("{\"q\":\"" + query.get("q") + "\"}");
+                case "eco" -> Optional.of(Reply.json("{\"q\":\"" + query.get("q") + "\"}"));
+                case "malha" -> Optional.of(Reply.binary("{\"a\":\"é\"}", new byte[] {7}));
                 case "igual" -> Optional.empty();
                 case "falha" -> throw new IllegalStateException("falhou");
                 default -> throw new IllegalArgumentException("inválido");
@@ -48,8 +52,8 @@ class LocalServerTest {
         }
 
         @Override
-        public String upload(String path, Map<String, String> query, byte[] file) {
-            return "{\"recebido\":\"" + path + " " + query.get("name") + " " + file.length + "\"}";
+        public Reply upload(String path, Map<String, String> query, byte[] file) {
+            return Reply.json("{\"recebido\":\"" + path + " " + query.get("name") + " " + file.length + "\"}");
         }
     };
     private String lastPost = "";
@@ -121,6 +125,19 @@ class LocalServerTest {
         assertEquals("aprovar 7", lastPost);
         assertEquals(400, send(api("invalido").POST(BodyPublishers.ofString("7"))).statusCode());
         assertEquals(401, send(HttpRequest.newBuilder(uri("/api/eco"))).statusCode());
+    }
+
+    @Test
+    void sendsBinaryDataAligned() throws Exception {
+        HttpResponse<byte[]> response = client.send(api("malha").build(), BodyHandlers.ofByteArray());
+        assertEquals("application/octet-stream", response.headers().firstValue("Content-Type").orElseThrow());
+        ByteBuffer body = ByteBuffer.wrap(response.body()).order(ByteOrder.LITTLE_ENDIAN);
+        byte[] header = new byte[body.getInt()];
+        assertEquals(0, header.length % 4);
+        body.get(header);
+        assertEquals("{\"a\":\"é\"}", new String(header, StandardCharsets.UTF_8).strip());
+        assertEquals(7, body.get());
+        assertEquals(0, body.remaining());
     }
 
     @Test

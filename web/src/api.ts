@@ -56,29 +56,33 @@ export interface World {
   history: HistoryEntry[];
 }
 
-export interface PaletteEntry {
-  state: string;
-  color: number;
-  /** Cubo inteiro e opaco: esconde as faces dos vizinhos. */
-  solid: boolean;
-  translucent: boolean;
-  boxes: [number, number, number, number, number, number][];
+/** Quatro vértices por face, em ordem anti-horária vista de fora. */
+export interface Faces {
+  positions: Float32Array;
+  uvs: Float32Array;
+  /** RGBA, já com as sombras e a cor do bioma. */
+  colors: Uint8Array;
 }
 
-export interface Region {
+/** Uma área montada pelo jogo, relativa ao canto `min`. */
+export interface Mesh {
   min: [number, number, number];
   size: [number, number, number];
-  unloadedColumns: number;
-  palette: PaletteEntry[];
-  version: string;
-  blocks: Uint16Array;
+  opaque: Faces;
+  translucent: Faces;
+  /** A área passou do limite de detalhes e só uma parte veio. */
+  truncated: boolean;
+  /** As texturas usadas, em uma imagem quadrada RGBA, seguida das reduções pela metade. */
+  atlas: { side: number; levels: Uint8Array[] };
 }
 
-export interface Proposal {
+export interface Region extends Mesh {
+  unloadedColumns: number;
+  version: string;
+}
+
+export interface Proposal extends Mesh {
   revision: number;
-  palette: PaletteEntry[];
-  /** Grupos de x, y, z e índice da paleta; o índice 0 é uma remoção. */
-  cells: Int32Array;
 }
 
 /** A página não tem uma chave válida; é preciso abri-la pelo jogo. */
@@ -126,13 +130,11 @@ export async function fetchRegion(center: Pick<Player, 'dimension' | 'x' | 'y' |
   });
   const response = await send(`region?${query}`);
   if (response.status === 204) return null;
-  const region = await response.json();
-  return { ...region, blocks: new Uint16Array(decode(region.blocks)) };
+  return readMesh(await response.arrayBuffer());
 }
 
 export async function fetchProposal(): Promise<Proposal> {
-  const proposal = await (await send('proposal')).json();
-  return { ...proposal, cells: new Int32Array(decode(proposal.cells)) };
+  return readMesh(await (await send('proposal')).arrayBuffer());
 }
 
 export async function fetchSkin(): Promise<Skin> {
@@ -160,6 +162,29 @@ export async function importSchematic(file: File): Promise<Imported> {
   if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Rejected(`O arquivo passa de ${MAX_FILE_MB} MB`);
   const query = new URLSearchParams({ name: file.name });
   return (await send(`upload/schematic?${query}`, { method: 'POST', body: file })).json();
+}
+
+/** Lê o tamanho do cabeçalho, o cabeçalho em JSON e os dados, sem copiá-los. */
+function readMesh<T extends Mesh>(body: ArrayBuffer): T {
+  let offset = 4 + new DataView(body).getUint32(0, true);
+  const { vertices, atlasSide, atlasLevels, ...header } = JSON.parse(new TextDecoder().decode(new Uint8Array(body, 4, offset - 4)));
+  const floats = (length: number) => {
+    const array = new Float32Array(body, offset, length);
+    offset += array.byteLength;
+    return array;
+  };
+  const bytes = (length: number) => {
+    const array = new Uint8Array(body, offset, length);
+    offset += length;
+    return array;
+  };
+  const faces = (count: number): Faces => ({ positions: floats(count * 3), uvs: floats(count * 2), colors: bytes(count * 4) });
+  return {
+    ...header,
+    opaque: faces(vertices[0]),
+    translucent: faces(vertices[1]),
+    atlas: { side: atlasSide, levels: Array.from({ length: atlasLevels }, (_, level) => bytes((atlasSide >> level) ** 2 * 4)) },
+  };
 }
 
 function decode(base64: string): ArrayBuffer {

@@ -1,136 +1,109 @@
 import * as THREE from 'three';
-import type { PaletteEntry, Proposal, Region } from './api';
+import type { Faces, Mesh } from './api';
 
-type Box = PaletteEntry['boxes'][number];
-
-interface Face {
-  /** Direção do vizinho que pode esconder a face. */
-  step: [number, number, number];
-  /** Cantos, em ordem anti-horária vista de fora; 0 é o mínimo da caixa e 1, o máximo. */
-  corners: [number, number, number][];
-  /** Luz fixa por direção, como no jogo. */
-  light: number;
-}
-
-const FACES: Face[] = [
-  { step: [1, 0, 0], corners: [[1, 0, 1], [1, 0, 0], [1, 1, 0], [1, 1, 1]], light: 0.68 },
-  { step: [-1, 0, 0], corners: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]], light: 0.68 },
-  { step: [0, 1, 0], corners: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], light: 1 },
-  { step: [0, -1, 0], corners: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], light: 0.5 },
-  { step: [0, 0, 1], corners: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]], light: 0.84 },
-  { step: [0, 0, -1], corners: [[1, 0, 0], [0, 0, 0], [0, 1, 0], [1, 1, 0]], light: 0.84 },
-];
-
-/** Blocos sem cor de mapa, como o vidro comum. */
-const COLORLESS = 0xc4dbe2;
-
-class Builder {
-  readonly positions: number[] = [];
-  readonly colors: number[] = [];
-  readonly indices: number[] = [];
-
-  toGeometry(): THREE.BufferGeometry {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
-    geometry.setAttribute('color', new THREE.Float32BufferAttribute(this.colors, 3));
-    geometry.setIndex(this.indices);
-    return geometry;
+// `centroid` impede que a suavização das bordas pegue a textura vizinha no atlas.
+const vertexShader = `
+  attribute vec4 tint;
+  varying vec4 vTint;
+  centroid varying vec2 vUv;
+  void main() {
+    vTint = tint;
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   }
-}
+`;
 
-/** Monta a malha só com as faces visíveis, relativa ao canto mínimo da região. */
-export function buildRegion(region: Region): { opaque: THREE.BufferGeometry; translucent: THREE.BufferGeometry } {
-  const [sizeX, sizeY, sizeZ] = region.size;
-  const { blocks, palette } = region;
-  const colors = paletteColors(palette);
-  const opaque = new Builder();
-  const translucent = new Builder();
+// As cores saem como vieram: o jogo também multiplica textura e sombra sem conversão.
+const fragmentShader = `
+  uniform sampler2D atlas;
+  uniform float opacity;
+  uniform float cutoff;
+  varying vec4 vTint;
+  centroid varying vec2 vUv;
+  void main() {
+    vec4 texel = texture2D(atlas, vUv);
+    if (texel.a < cutoff) discard;
+    gl_FragColor = texel * vTint * vec4(1.0, 1.0, 1.0, opacity);
+  }
+`;
 
-  const at = (x: number, y: number, z: number): number =>
-    x < 0 || y < 0 || z < 0 || x >= sizeX || y >= sizeY || z >= sizeZ ? 0 : blocks[(y * sizeZ + z) * sizeX + x];
+type Layer = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-  for (let y = 0; y < sizeY; y++) {
-    for (let z = 0; z < sizeZ; z++) {
-      for (let x = 0; x < sizeX; x++) {
-        const index = at(x, y, z);
-        if (index !== 0) addBlock(palette[index].translucent ? translucent : opaque, x, y, z, index, at, palette, colors);
+/** Blocos desenhados com as texturas do jogo. Com `opacity`, viram uma prévia por cima do mundo. */
+export class BlockMesh extends THREE.Group {
+  private readonly atlas = { value: null as THREE.Texture | null };
+  private readonly opaque: Layer;
+  private readonly translucent: Layer;
+  private readonly depth: Layer | undefined;
+
+  constructor(opacity = 1) {
+    super();
+    const ghost = opacity < 1;
+    this.opaque = this.layer(0.5, opacity, { transparent: ghost });
+    this.translucent = this.layer(0.01, opacity, { transparent: true, depthWrite: false });
+    if (ghost) {
+      // Primeiro só a profundidade: assim aparece apenas a face mais próxima, sem manchas das que estão atrás.
+      this.depth = this.layer(0.5, opacity, { transparent: true, colorWrite: false });
+      for (const [order, layer] of [this.depth, this.opaque, this.translucent].entries()) {
+        layer.renderOrder = 1 + order;
+        // Um pouco à frente do bloco que ela substitui, para não piscar.
+        Object.assign(layer.material, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
       }
     }
   }
-  return { opaque: opaque.toGeometry(), translucent: translucent.toGeometry() };
-}
 
-const REMOVAL = new THREE.Color(0xff5a4d);
-/** Um pouco maior que o cubo, para envolver o bloco que ainda está no mundo. */
-const REMOVAL_BOX: Box = [-0.01, -0.01, -0.01, 1.01, 1.01, 1.01];
-
-/** Monta a prévia: blocos novos em suas cores e remoções em vermelho, relativos a `origin`. */
-export function buildProposal(proposal: Proposal): { geometry: THREE.BufferGeometry; origin: THREE.Vector3 } {
-  const { cells, palette } = proposal;
-  const colors = paletteColors(palette);
-  const [originX, originY, originZ] = cells;
-  const indexes = new Map<string, number>();
-  for (let i = 0; i < cells.length; i += 4) {
-    indexes.set(`${cells[i] - originX},${cells[i + 1] - originY},${cells[i + 2] - originZ}`, cells[i + 3]);
+  private layer(cutoff: number, opacity: number, options: THREE.ShaderMaterialParameters): Layer {
+    const mesh = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.ShaderMaterial({
+      ...options, vertexShader, fragmentShader,
+      uniforms: { atlas: this.atlas, opacity: { value: opacity }, cutoff: { value: cutoff } },
+    }));
+    // Sem uma área mostrada, não há o que desenhar.
+    mesh.visible = false;
+    this.add(mesh);
+    return mesh;
   }
-  const at = (x: number, y: number, z: number): number => indexes.get(`${x},${y},${z}`) ?? -1;
 
-  const builder = new Builder();
-  for (let i = 0; i < cells.length; i += 4) {
-    const x = cells[i] - originX;
-    const y = cells[i + 1] - originY;
-    const z = cells[i + 2] - originZ;
-    if (cells[i + 3] !== 0) {
-      addBlock(builder, x, y, z, cells[i + 3], (nx, ny, nz) => Math.max(at(nx, ny, nz), 0), palette, colors);
-      continue;
+  show(mesh: Mesh): void {
+    this.atlas.value?.dispose();
+    this.atlas.value = texture(mesh.atlas);
+    for (const [layer, faces] of [[this.opaque, mesh.opaque], [this.translucent, mesh.translucent]] as const) {
+      layer.geometry.dispose();
+      layer.geometry = geometry(faces);
+      layer.visible = faces.positions.length > 0;
     }
-    for (const face of FACES) {
-      const removedToo = at(x + face.step[0], y + face.step[1], z + face.step[2]) === 0;
-      if (!removedToo) addFace(builder, x, y, z, REMOVAL_BOX, face, REMOVAL);
+    if (this.depth) {
+      this.depth.geometry = this.opaque.geometry;
+      this.depth.visible = this.opaque.visible;
     }
-  }
-  return { geometry: builder.toGeometry(), origin: new THREE.Vector3(originX, originY, originZ) };
-}
-
-function paletteColors(palette: PaletteEntry[]): THREE.Color[] {
-  return palette.map((entry) => new THREE.Color(entry.color || COLORLESS));
-}
-
-function addBlock(
-  target: Builder, x: number, y: number, z: number, index: number,
-  at: (x: number, y: number, z: number) => number, palette: PaletteEntry[], colors: THREE.Color[],
-): void {
-  const entry = palette[index];
-  for (const box of entry.boxes) {
-    for (const face of FACES) {
-      if (touchesNeighbor(box, face)) {
-        const neighborIndex = at(x + face.step[0], y + face.step[1], z + face.step[2]);
-        if (hides(palette[neighborIndex], entry, neighborIndex === index)) continue;
-      }
-      addFace(target, x, y, z, box, face, colors[index]);
-    }
+    this.position.set(...mesh.min);
   }
 }
 
-function touchesNeighbor(box: Box, face: Face): boolean {
-  const axis = face.step.findIndex((value) => value !== 0);
-  return face.step[axis] > 0 ? box[axis + 3] === 1 : box[axis] === 0;
-}
-
-function hides(neighbor: PaletteEntry, entry: PaletteEntry, same: boolean): boolean {
-  return neighbor.solid || (same && entry.translucent);
-}
-
-function addFace(
-  target: Builder, x: number, y: number, z: number,
-  box: Box, face: Face, color: THREE.Color,
-): void {
-  const first = target.positions.length / 3;
-  // Variação leve entre blocos vizinhos, para dar para contá-los.
-  const light = face.light * ((x + y + z) % 2 === 0 ? 1 : 0.94);
-  for (const [cx, cy, cz] of face.corners) {
-    target.positions.push(x + box[cx * 3], y + box[1 + cy * 3], z + box[2 + cz * 3]);
-    target.colors.push(color.r * light, color.g * light, color.b * light);
+function geometry({ positions, uvs, colors }: Faces): THREE.BufferGeometry {
+  const vertices = positions.length / 3;
+  const indices = new Uint32Array(vertices / 4 * 6);
+  for (let vertex = 0, i = 0; vertex < vertices; vertex += 4) {
+    indices[i++] = vertex;
+    indices[i++] = vertex + 1;
+    indices[i++] = vertex + 2;
+    indices[i++] = vertex + 2;
+    indices[i++] = vertex + 3;
+    indices[i++] = vertex;
   }
-  target.indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  const result = new THREE.BufferGeometry();
+  result.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  result.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  result.setAttribute('tint', new THREE.BufferAttribute(colors, 4, true));
+  result.setIndex(new THREE.BufferAttribute(indices, 1));
+  return result;
+}
+
+/** De perto, os pontos ficam nítidos; de longe, as reduções evitam que a imagem cintile. */
+function texture({ side, levels }: Mesh['atlas']): THREE.DataTexture {
+  const result = new THREE.DataTexture(levels[0], side, side);
+  result.mipmaps = levels.map((data, level) => ({ data, width: side >> level, height: side >> level }));
+  result.magFilter = THREE.NearestFilter;
+  result.minFilter = THREE.NearestMipmapLinearFilter;
+  result.needsUpdate = true;
+  return result;
 }

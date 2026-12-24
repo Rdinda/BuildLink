@@ -257,7 +257,8 @@ public final class SchematicGameTests {
     }
 
     /** Só a página, que é do jogador, pode enviar arquivos. */
-    @GameTest(template = TEMPLATE, timeoutTicks = 400)
+    // O servidor de testes não espera entre os ciclos, então 400 deles passariam antes da resposta.
+    @GameTest(template = TEMPLATE, timeoutTicks = 100_000)
     public static void uploadsNeedTheViewerKey(GameTestHelper helper) {
         var connection = BuildLinkServer.connection().orElseThrow();
         CompletableFuture<Integer> refused = upload(connection.mcpToken());

@@ -11,6 +11,9 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -105,24 +108,42 @@ public final class ConnectionGameTests {
         });
     }
 
-    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS)
-    public static void describesShapesToTheViewer(GameTestHelper helper) {
+    // Em um lote próprio, para que os testes vizinhos não mudem a área enquanto isso.
+    @GameTest(template = TEMPLATE, timeoutTicks = TIMEOUT_TICKS, batch = "area")
+    public static void sendsTheAreaOnlyWhenItChanges(GameTestHelper helper) {
         helper.setBlock(1, 1, 1, Blocks.OAK_SLAB);
-        helper.setBlock(2, 1, 1, Blocks.GLASS);
         BlockPos center = helper.absolutePos(new BlockPos(1, 1, 1));
         var connection = BuildLinkServer.connection().orElseThrow();
-        URI uri = URI.create("http://127.0.0.1:" + connection.server().port() + "/api/region?radius=16&x="
-                + center.getX() + "&y=" + center.getY() + "&z=" + center.getZ());
-        var response = CLIENT.sendAsync(HttpRequest.newBuilder(uri)
-                .header("Authorization", "Bearer " + connection.viewerToken()).build(), BodyHandlers.ofString());
-        helper.succeedWhen(() -> {
-            helper.assertTrue(response.isDone(), "sem resposta");
-            JsonObject region = JsonParser.parseString(response.join().body()).getAsJsonObject();
-            JsonObject slab = state(region, "minecraft:oak_slab");
-            helper.assertValueEqual(slab.get("boxes").toString(), "[[0.0,0.0,0.0,1.0,0.5,1.0]]", "laje");
-            helper.assertFalse(slab.get("solid").getAsBoolean(), "laje não cobre os vizinhos");
-            helper.assertTrue(state(region, "minecraft:glass").get("translucent").getAsBoolean(), "vidro");
+        String uri = "http://127.0.0.1:" + connection.server().port() + "/api/region?radius=16&x="
+                + center.getX() + "&y=" + center.getY() + "&z=" + center.getZ();
+        var first = area(uri, connection.viewerToken());
+        var known = first.thenCompose(response ->
+                area(uri + "&known=" + header(response).get("version").getAsString(), connection.viewerToken()));
+        var changed = known.thenCompose(response -> {
+            helper.getLevel().getServer().execute(() -> helper.setBlock(2, 1, 1, Blocks.GLASS));
+            return area(uri + "&known=" + header(first.join()).get("version").getAsString(), connection.viewerToken());
         });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(changed.isDone(), "sem resposta");
+            JsonObject area = header(first.join());
+            helper.assertValueEqual(area.get("size").toString(), "[33,38,33]", "tamanho, cortado no fundo do mundo");
+            helper.assertValueEqual(area.getAsJsonArray("min").get(0).getAsInt(), center.getX() - 16, "canto");
+            helper.assertValueEqual(known.join().statusCode(), 204, "a mesma área não é reenviada");
+            helper.assertValueEqual(changed.join().statusCode(), 200, "a área mudou");
+        });
+    }
+
+    private static CompletableFuture<HttpResponse<byte[]>> area(String uri, String token) {
+        return CLIENT.sendAsync(HttpRequest.newBuilder(URI.create(uri)).header("Authorization", "Bearer " + token).build(),
+                BodyHandlers.ofByteArray());
+    }
+
+    /** A malha em si depende da parte gráfica, que o servidor de testes não tem. */
+    private static JsonObject header(HttpResponse<byte[]> response) {
+        ByteBuffer body = ByteBuffer.wrap(response.body()).order(ByteOrder.LITTLE_ENDIAN);
+        byte[] header = new byte[body.getInt()];
+        body.get(header);
+        return JsonParser.parseString(new String(header, StandardCharsets.UTF_8)).getAsJsonObject();
     }
 
     /** Do pedido da IA ao mundo, passando pela aprovação na página. Só este teste usa as propostas da conexão. */
@@ -149,11 +170,6 @@ public final class ConnectionGameTests {
                 + "/api/proposal/approve");
         return CLIENT.sendAsync(HttpRequest.newBuilder(uri).header("Authorization", "Bearer " + token)
                 .POST(BodyPublishers.ofString(id)).build(), BodyHandlers.discarding()).thenApply(HttpResponse::statusCode);
-    }
-
-    private static JsonObject state(JsonObject region, String prefix) {
-        return region.getAsJsonArray("palette").asList().stream().map(entry -> entry.getAsJsonObject())
-                .filter(entry -> entry.get("state").getAsString().startsWith(prefix)).findFirst().orElseThrow();
     }
 
     private static String box(BlockPos from, BlockPos to) {

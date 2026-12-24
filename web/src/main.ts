@@ -7,7 +7,7 @@ import {
 import { MoveArrows, type Step } from './arrows';
 import { Character } from './character';
 import { HistoryList } from './history';
-import { buildProposal, buildRegion } from './mesh';
+import { BlockMesh } from './mesh';
 import './style.css';
 
 const POLL_MILLIS = 2000;
@@ -35,11 +35,7 @@ scene.background = new THREE.Color(0x1b2126);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 1000);
 const controls = new OrbitControls(camera, canvas);
 
-const opaque = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true }));
-const translucent = new THREE.Mesh(
-  new THREE.BufferGeometry(),
-  new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false }),
-);
+const area = new BlockMesh();
 /** Marca o jogador enquanto a skin não chega. */
 const marker = new THREE.Mesh(
   new THREE.BoxGeometry(0.6, 1.8, 0.6),
@@ -47,15 +43,9 @@ const marker = new THREE.Mesh(
 );
 marker.visible = false;
 // A prévia fica um pouco à frente do bloco que ela substitui, para não piscar.
-const ghost = new THREE.Mesh(
-  new THREE.BufferGeometry(),
-  new THREE.MeshBasicMaterial({
-    vertexColors: true, transparent: true, opacity: 0.6, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
-  }),
-);
-ghost.renderOrder = 1;
+const ghost = new BlockMesh(0.6);
 const arrows = new MoveArrows();
-scene.add(opaque, translucent, marker, ghost, arrows);
+scene.add(area, marker, ghost, arrows);
 
 type Place = Pick<Player, 'dimension' | 'x' | 'y' | 'z'>;
 
@@ -106,12 +96,7 @@ function centerOn(place: Place): void {
 }
 
 function show(region: Region): void {
-  const geometry = buildRegion(region);
-  for (const [mesh, next] of [[opaque, geometry.opaque], [translucent, geometry.translucent]] as const) {
-    mesh.geometry.dispose();
-    mesh.geometry = next;
-    mesh.position.set(...region.min);
-  }
+  area.show(region);
   version = region.version;
 }
 
@@ -131,10 +116,7 @@ async function showProposal(): Promise<void> {
 
   const proposal = await fetchProposal();
   if (proposal.revision !== pending.revision) return;
-  const { geometry, origin } = buildProposal(proposal);
-  ghost.geometry.dispose();
-  ghost.geometry = geometry;
-  ghost.position.copy(origin);
+  ghost.show(proposal);
   ghostRevision = proposal.revision;
   arrows.surround(pending.min, pending.size);
   (['x', 'y', 'z'] as const).forEach((axis, i) => (element(`size-${axis}`).textContent = String(pending!.size[i])));
@@ -145,8 +127,10 @@ async function showProposal(): Promise<void> {
     pending.replaced && plural(pending.replaced, 'trocado', 'trocados'),
     pending.removed && plural(pending.removed, 'removido', 'removidos'),
   ].filter(Boolean).join(', ');
-  element('proposal-warning').textContent = pending.containers > 0
-    ? `Afeta ${plural(pending.containers, 'bloco com conteúdo', 'blocos com conteúdo')}, como baús.` : '';
+  element('proposal-warning').textContent = [
+    pending.containers && `Afeta ${plural(pending.containers, 'bloco com conteúdo', 'blocos com conteúdo')}, como baús.`,
+    proposal.truncated && 'A construção tem detalhes demais e só uma parte aparece na prévia.',
+  ].filter(Boolean).join(' ');
   element('proposal-ignored').textContent = imported?.id === pending.id ? describeIgnored(imported) : '';
 }
 
@@ -244,7 +228,8 @@ async function refresh(): Promise<void> {
   if (current !== request) return;
   if (region) {
     show(region);
-    status.textContent = region.unloadedColumns > 0 ? 'Parte da área está longe demais e não foi carregada pelo jogo.' : '';
+    status.textContent = region.truncated ? 'A área tem detalhes demais e só uma parte aparece. Escolha uma área menor.'
+      : region.unloadedColumns > 0 ? 'Parte da área está longe demais e não foi carregada pelo jogo.' : '';
   } else if (status.dataset.offline) {
     status.textContent = '';
   }
@@ -263,6 +248,8 @@ async function poll(): Promise<void> {
     status.dataset.offline = 'true';
     if (error instanceof Unauthorized) {
       status.textContent = 'Abra esta página pelo jogo: digite /buildlink no chat e clique em Abrir visualizador 3D.';
+    } else if (error instanceof Rejected) {
+      status.textContent = `O jogo não conseguiu responder: ${error.message}. Os detalhes estão no log do jogo; a página tenta de novo sozinha.`;
     } else {
       status.textContent = 'Sem conexão com o jogo. Abra um mundo; a página volta sozinha.';
       version = undefined;
@@ -310,9 +297,10 @@ canvas.addEventListener('pointermove', (event) => {
   if (arrows.hover(arrow)) render();
 });
 function viewProposal(): void {
-  ghost.geometry.computeBoundingSphere();
-  const { center: middle, radius } = ghost.geometry.boundingSphere!;
-  controls.target.copy(middle).add(ghost.position);
+  if (!pending) return;
+  const size = new THREE.Vector3(...pending.size);
+  const radius = size.length() / 2;
+  controls.target.set(...pending.min).addScaledVector(size, 0.5);
   camera.position.copy(controls.target).add(new THREE.Vector3(0.9, 0.8, 1.1).multiplyScalar(radius * 1.6 + 2));
   controls.update();
 }
