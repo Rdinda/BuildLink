@@ -1,0 +1,105 @@
+name: Release
+
+run-name: "Release: ${{ inputs.bump }}${{ inputs.dry_run && ' (test)' || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Next version: patch (0.1.0 → 0.1.1), minor (0.1.0 → 0.2.0) or major (0.1.0 → 1.0.0)'
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      notes:
+        description: 'What changed (optional; the list of changes is added automatically)'
+        type: string
+      dry_run:
+        description: 'Only test: build everything, publish nothing'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency: release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require the main branch
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Run this workflow from the main branch."
+          exit 1
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set the next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          current=$(sed -n 's/^mod_version=\([0-9]*\.[0-9]*\.[0-9]*\)\r\{0,1\}$/\1/p' gradle.properties)
+          if [ -z "$current" ]; then
+            echo "::error::mod_version in gradle.properties must look like 1.2.3."
+            exit 1
+          fi
+          IFS=. read -r major minor patch <<< "$current"
+          case "$BUMP" in
+            major) next="$((major + 1)).0.0" ;;
+            minor) next="$major.$((minor + 1)).0" ;;
+            patch) next="$major.$minor.$((patch + 1))" ;;
+            *) exit 1 ;;
+          esac
+          if git rev-parse -q --verify "refs/tags/v$next" > /dev/null; then
+            echo "::error::The tag v$next already exists."
+            exit 1
+          fi
+          sed -i "s/^mod_version=$current/mod_version=$next/" gradle.properties
+          echo "next=$next" >> "$GITHUB_OUTPUT"
+          echo "BuildLink $current → **$next**" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Setup JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Build and test
+        run: ./gradlew build runGameTestServer
+
+      - name: Check the mod file
+        env:
+          NEXT: ${{ steps.version.outputs.next }}
+        run: unzip -p "build/libs/buildlink-$NEXT.jar" META-INF/neoforge.mods.toml | grep -F "version=\"$NEXT\""
+
+      # The tag and the version commit only reach GitHub after the tests pass.
+      - name: Publish
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEXT: ${{ steps.version.outputs.next }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Release $NEXT" gradle.properties
+          git tag "v$NEXT"
+          git push --atomic origin HEAD:main "v$NEXT"
+          gh release create "v$NEXT" "build/libs/buildlink-$NEXT.jar" \
+            --verify-tag --title "BuildLink $NEXT" --notes "$NOTES" --generate-notes
+          echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$NEXT" >> "$GITHUB_STEP_SUMMARY"
