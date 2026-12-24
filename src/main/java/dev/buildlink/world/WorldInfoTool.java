@@ -25,8 +25,8 @@ public final class WorldInfoTool implements McpTool {
 
     @Override
     public String description() {
-        return "Informações do mundo aberto: versão do Minecraft, mods instalados, dimensões com limites de altura "
-                + "e posição do jogador. Use antes de planejar uma construção.";
+        return "Information about the open world: Minecraft version, installed mods, dimensions with their height "
+                + "limits and the player's position. Use it before planning a build.";
     }
 
     @Override

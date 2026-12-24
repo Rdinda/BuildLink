@@ -247,7 +247,7 @@ public final class History extends SavedData {
                     try {
                         history.pending = proposal(entry);
                     } catch (RuntimeException e) {
-                        BuildLink.LOGGER.error("Prévia guardada ilegível; ignorada", e);
+                        BuildLink.LOGGER.error("Skipped an unreadable saved preview", e);
                     }
                 } else {
                     entries.add(entry.superseded());
@@ -270,7 +270,7 @@ public final class History extends SavedData {
         try {
             return Optional.of(Entry.load(tag));
         } catch (RuntimeException e) {
-            BuildLink.LOGGER.error("Registro ilegível no histórico de construções; ignorado", e);
+            BuildLink.LOGGER.error("Skipped an unreadable entry in the build history", e);
             return Optional.empty();
         }
     }

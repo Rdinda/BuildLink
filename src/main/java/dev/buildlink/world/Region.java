@@ -1,5 +1,6 @@
 package dev.buildlink.world;
 
+import dev.buildlink.Problem;
 import it.unimi.dsi.fastutil.objects.Reference2IntOpenHashMap;
 import java.util.ArrayList;
 import java.util.List;
@@ -56,8 +57,7 @@ record Region(BlockPos min, int sizeX, int sizeY, int sizeZ,
         int sizeZ = Math.abs(from.getZ() - to.getZ()) + 1;
         int sizeY = maxY - minY + 1;
         if (sizeY < 1) {
-            throw new IllegalArgumentException("A região fica fora dos limites de altura, de "
-                    + level.getMinBuildHeight() + " a " + (level.getMaxBuildHeight() - 1));
+            throw Problem.invalid("region_outside_height", level.getMinBuildHeight(), level.getMaxBuildHeight() - 1);
         }
 
         List<BlockState> palette = new ArrayList<>(List.of(Blocks.AIR.defaultBlockState()));

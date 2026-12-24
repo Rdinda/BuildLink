@@ -1,12 +1,7 @@
 import type { Action, HistoryEntry } from './api';
+import { plural, text } from './text';
 
-const STATES: Record<HistoryEntry['state'], string> = {
-  applied: 'Construída',
-  undone: 'Desfeita',
-  rejected: 'Recusada',
-  superseded: 'Trocada por outra',
-};
-const TIME = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+const TIME = new Intl.DateTimeFormat(text.locale, { dateStyle: 'short', timeStyle: 'short' });
 
 export interface HistoryActions {
   act(action: Action, entry: HistoryEntry): void;
@@ -26,7 +21,7 @@ export class HistoryList {
     this.list.replaceChildren(...entries.map((entry) => this.row(entry, hasPending, dimension)));
     if (entries.length === 0) {
       const empty = document.createElement('li');
-      empty.textContent = 'As construções que você aprovar, recusar ou desfizer aparecem aqui.';
+      empty.textContent = text.historyEmpty;
       this.list.append(empty);
     }
   }
@@ -37,7 +32,7 @@ export class HistoryList {
     title.textContent = entry.title;
     const details = document.createElement('p');
     details.textContent = [
-      STATES[entry.state], TIME.format(entry.time), `${entry.blocks.toLocaleString('pt-BR')} blocos`,
+      text[entry.state], TIME.format(entry.time), plural(entry.blocks, text.blocks),
     ].join(' · ');
     const buttons = document.createElement('div');
     buttons.className = 'actions';
@@ -47,21 +42,21 @@ export class HistoryList {
       button.textContent = label;
       button.setAttribute('aria-label', `${label}: ${entry.title}`);
       button.disabled = disabled;
-      if (disabled) button.title = 'Aprove ou recuse a prévia atual primeiro';
+      if (disabled) button.title = text.decideFirst;
       button.addEventListener('click', run);
       buttons.append(button);
     };
     if (entry.intact) {
       if (entry.state === 'applied') {
-        add('Desfazer', () => this.actions.act('undo', entry));
-        add('Ajustar', () => this.actions.act('adjust', entry), hasPending);
+        add(text.undo, () => this.actions.act('undo', entry));
+        add(text.adjust, () => this.actions.act('adjust', entry), hasPending);
       } else {
-        add('Trazer de volta', () => this.actions.act('adjust', entry), hasPending);
+        add(text.bringBack, () => this.actions.act('adjust', entry), hasPending);
       }
     } else {
-      details.textContent += ' · falta o mod de alguns blocos';
+      details.textContent += ` · ${text.missingMod}`;
     }
-    if (entry.state === 'applied' && entry.dimension === dimension) add('Ver', () => this.actions.view(entry));
+    if (entry.state === 'applied' && entry.dimension === dimension) add(text.see, () => this.actions.view(entry));
     row.append(title, details, buttons);
     return row;
   }

@@ -1,5 +1,6 @@
 package dev.buildlink.world;
 
+import dev.buildlink.Problem;
 import dev.buildlink.edit.Layout;
 import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
@@ -34,7 +35,7 @@ public final class SchematicImport {
         Schematic schematic = SchematicReader.read(file);
         return ServerThread.call(server, () -> {
             ServerPlayer player = Players.owner(server)
-                    .orElseThrow(() -> new IllegalStateException("Entre no mundo antes de importar"));
+                    .orElseThrow(() -> Problem.unavailable("join_first"));
             Proposal proposal = propose(proposals, title(fileName), player.serverLevel(), schematic,
                     player.blockPosition(), player.getDirection());
             if (!schematic.ignored().isEmpty()) {
@@ -68,7 +69,7 @@ public final class SchematicImport {
         int dot = name.lastIndexOf('.');
         String title = (dot > 0 ? name.substring(0, dot) : name).replaceAll("[\\p{Cntrl}§]", "").strip();
         if (title.isEmpty()) {
-            return "Construção importada";
+            return Component.translatable("buildlink.import.untitled").getString();
         }
         return title.length() <= Proposal.MAX_TITLE ? title : title.substring(0, Proposal.MAX_TITLE).strip();
     }

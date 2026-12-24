@@ -20,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,9 +34,10 @@ class LocalServerTest {
     private final HttpClient client = HttpClient.newHttpClient();
     private final Api api = new Api() {
         @Override
-        public Optional<Reply> get(String path, Map<String, String> query) {
+        public Optional<Reply> get(String path, Map<String, String> query) throws Exception {
             return switch (path) {
                 case "eco" -> Optional.of(Reply.json("{\"q\":\"" + query.get("q") + "\"}"));
+                case "lento" -> throw new TimeoutException();
                 case "malha" -> Optional.of(Reply.binary("{\"a\":\"é\"}", new byte[] {7}));
                 case "igual" -> Optional.empty();
                 case "falha" -> throw new IllegalStateException("falhou");
@@ -138,6 +140,13 @@ class LocalServerTest {
         assertEquals("{\"a\":\"é\"}", new String(header, StandardCharsets.UTF_8).strip());
         assertEquals(7, body.get());
         assertEquals(0, body.remaining());
+    }
+
+    @Test
+    void explainsWhenTheGameIsBusy() throws Exception {
+        HttpResponse<String> response = send(api("lento"));
+        assertEquals(503, response.statusCode());
+        assertTrue(response.body().contains("The game did not respond in time"));
     }
 
     @Test

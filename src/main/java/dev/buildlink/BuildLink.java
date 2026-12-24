@@ -35,7 +35,7 @@ public final class BuildLink {
     }
 
     public BuildLink(IEventBus modBus, ModContainer container) {
-        LOGGER.info("BuildLink {} carregado", container.getModInfo().getVersion());
+        LOGGER.info("BuildLink {} loaded", container.getModInfo().getVersion());
         ITEMS.register(modBus);
         TABS.register(modBus);
         modBus.addListener((BuildCreativeModeTabContentsEvent event) -> {

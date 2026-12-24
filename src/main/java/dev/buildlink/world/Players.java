@@ -27,7 +27,7 @@ final class Players {
         ResourceLocation id = ResourceLocation.tryParse(dimension);
         ServerLevel level = id == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, id));
         if (level == null) {
-            throw new IllegalArgumentException("Dimensão desconhecida: " + dimension);
+            throw new IllegalArgumentException("Unknown dimension: " + dimension);
         }
         return level;
     }

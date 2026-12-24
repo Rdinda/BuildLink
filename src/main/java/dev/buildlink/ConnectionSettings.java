@@ -45,11 +45,11 @@ public record ConnectionSettings(int port, String token) {
             int port = json.get("port").getAsInt();
             String token = json.get("token").getAsString();
             if (port < 1 || port > 65535 || !token.matches("[A-Za-z0-9_-]{32,}")) {
-                throw new IllegalArgumentException("porta ou token fora do formato");
+                throw new IllegalArgumentException("malformed port or token");
             }
             return new ConnectionSettings(port, token);
         } catch (RuntimeException e) {
-            throw new IOException("Arquivo inválido: " + file + ". Corrija-o ou apague-o para gerar outro.", e);
+            throw new IOException("Invalid file: " + file + ". Fix it, or delete it to generate a new one.", e);
         }
     }
 }

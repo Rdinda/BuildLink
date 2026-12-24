@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import com.mojang.logging.LogUtils;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import dev.buildlink.Problem;
 import dev.buildlink.mcp.McpProtocol;
 import dev.buildlink.schematic.SchematicReader;
 import java.io.IOException;
@@ -163,7 +164,7 @@ public final class LocalServer implements AutoCloseable {
             if ("POST".equals(exchange.getRequestMethod()) && route.startsWith(UPLOAD_PREFIX)) {
                 byte[] file = exchange.getRequestBody().readNBytes(MAX_UPLOAD_BYTES + 1);
                 if (file.length > MAX_UPLOAD_BYTES) {
-                    throw new IllegalArgumentException("O arquivo passa de " + MAX_UPLOAD_BYTES / 1024 / 1024 + " MB");
+                    throw Problem.invalid("file_too_large", MAX_UPLOAD_BYTES / 1024 / 1024);
                 }
                 result = Optional.of(api.upload(route.substring(UPLOAD_PREFIX.length()), query(exchange.getRequestURI().getRawQuery()), file));
             } else if ("POST".equals(exchange.getRequestMethod())) {
@@ -178,10 +179,10 @@ public final class LocalServer implements AutoCloseable {
         } catch (Exception e) {
             boolean expected = e instanceof IllegalArgumentException || e instanceof IllegalStateException;
             if (!expected) {
-                LOGGER.warn("A consulta {} da página falhou", route, e);
+                LOGGER.warn("Viewer request {} failed", route, e);
             }
             JsonObject error = new JsonObject();
-            error.addProperty("error", e.getMessage());
+            error.addProperty("error", Problem.describe(e).getString());
             status = e instanceof IllegalArgumentException ? 400 : 503;
             body = Reply.json(error);
         }

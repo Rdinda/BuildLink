@@ -1,3 +1,5 @@
+import { text } from './text';
+
 export interface Player {
   dimension: string;
   x: number;
@@ -50,6 +52,8 @@ export interface HistoryEntry {
 
 export interface World {
   world: string;
+  /** O idioma escolhido no jogo, como `pt_br`. */
+  language: string;
   player: Player | null;
   pending: ProposalSummary | null;
   /** Do mais recente ao mais antigo. */
@@ -109,7 +113,7 @@ async function send(path: string, init: RequestInit = {}): Promise<Response> {
   if (response.status === 401) throw new Unauthorized();
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Rejected(body.error ?? `Resposta ${response.status}`);
+    throw new Rejected(body.error ?? text.response(response.status));
   }
   return response;
 }
@@ -159,7 +163,7 @@ const MAX_FILE_MB = 32;
 
 /** O jogo reconhece o formato pelo conteúdo e coloca a prévia na frente do jogador. */
 export async function importSchematic(file: File): Promise<Imported> {
-  if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Rejected(`O arquivo passa de ${MAX_FILE_MB} MB`);
+  if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Rejected(text.fileTooLarge(MAX_FILE_MB));
   const query = new URLSearchParams({ name: file.name });
   return (await send(`upload/schematic?${query}`, { method: 'POST', body: file })).json();
 }

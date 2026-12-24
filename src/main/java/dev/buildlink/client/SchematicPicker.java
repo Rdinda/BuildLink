@@ -1,6 +1,7 @@
 package dev.buildlink.client;
 
 import dev.buildlink.BuildLink;
+import dev.buildlink.Problem;
 import dev.buildlink.edit.Proposals;
 import dev.buildlink.schematic.SchematicReader;
 import dev.buildlink.world.SchematicImport;
@@ -67,16 +68,16 @@ final class SchematicPicker {
         Util.ioPool().execute(() -> {
             try {
                 if (Files.size(path) > SchematicReader.MAX_FILE_BYTES) {
-                    fail(Component.translatable("buildlink.import.too_large", SchematicReader.MAX_FILE_BYTES / 1024 / 1024));
+                    fail(Problem.translate("file_too_large", SchematicReader.MAX_FILE_BYTES / 1024 / 1024).copy());
                     return;
                 }
                 SchematicImport.run(server, proposals, path.getFileName().toString(), Files.readAllBytes(path));
                 Wrench.tell(Component.empty());
             } catch (IOException e) {
-                BuildLink.LOGGER.warn("Não foi possível abrir {}", path, e);
+                BuildLink.LOGGER.warn("Could not open {}", path, e);
                 fail(Component.translatable("buildlink.import.failed"));
             } catch (Exception e) {
-                fail(Component.literal(String.valueOf(e.getMessage())));
+                fail(Problem.describe(e).copy());
             }
         });
     }

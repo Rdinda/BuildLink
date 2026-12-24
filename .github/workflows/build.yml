@@ -2,6 +2,9 @@ name: Build
 
 on: [push, pull_request]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,8 +21,23 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
+      # The viewer is built along with the mod.
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build with Gradle
         run: ./gradlew build
+
+      - name: Upload mod
+        uses: actions/upload-artifact@v4
+        with:
+          name: buildlink
+          path: build/libs/*.jar
+          if-no-files-found: error

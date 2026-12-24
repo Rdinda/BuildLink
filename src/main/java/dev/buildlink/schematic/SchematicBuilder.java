@@ -53,13 +53,13 @@ final class SchematicBuilder {
 
     void put(int x, int y, int z, Entry entry) {
         if (entry == null) {
-            throw new IllegalArgumentException("bloco fora da paleta");
+            throw new IllegalArgumentException("block outside the palette");
         }
         if (entry.isEmpty()) {
             return;
         }
         if (Math.abs(x) > MAX_COORDINATE || Math.abs(y) > MAX_COORDINATE || Math.abs(z) > MAX_COORDINATE) {
-            throw new IllegalArgumentException("posição fora do limite");
+            throw new IllegalArgumentException("position out of bounds");
         }
         if (entry.state() == null) {
             ignore(entry.missing());
@@ -74,12 +74,12 @@ final class SchematicBuilder {
 
     Schematic build() {
         if (found > Layout.MAX_BLOCKS) {
-            throw new UnsupportedSchematicException(String.format("O arquivo tem %,d blocos, e o limite é %,d", found, Layout.MAX_BLOCKS));
+            throw new UnsupportedSchematicException("file_too_many_blocks",
+                    String.format("%,d", found), String.format("%,d", Layout.MAX_BLOCKS));
         }
         if (blocks.isEmpty()) {
-            throw new UnsupportedSchematicException(ignored.isEmpty()
-                    ? "O arquivo não tem blocos"
-                    : "Nenhum bloco do arquivo existe neste jogo. Falta o mod de " + ignored.keySet().iterator().next());
+            throw ignored.isEmpty() ? new UnsupportedSchematicException("file_empty")
+                    : new UnsupportedSchematicException("file_missing_mod", ignored.keySet().iterator().next());
         }
         return new Schematic(blocks, ignored);
     }

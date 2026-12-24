@@ -1,5 +1,6 @@
 package dev.buildlink.client.mesh;
 
+import dev.buildlink.Problem;
 import java.nio.ByteBuffer;
 import java.util.Comparator;
 import java.util.List;
@@ -44,7 +45,7 @@ final class Atlas {
             limit /= 2;
         } while (area > (long) MAX_SIDE * MAX_SIDE && limit >= MIN_CELL);
         if (area > (long) MAX_SIDE * MAX_SIDE) {
-            throw new IllegalStateException("A área tem texturas demais para mostrar");
+            throw Problem.unavailable("too_many_textures");
         }
         this.side = Mth.smallestEncompassingPowerOfTwo(Math.max(MIN_CELL, Mth.ceil(Math.sqrt(area))));
         this.colors = new int[side * side];

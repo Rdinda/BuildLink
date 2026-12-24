@@ -40,13 +40,13 @@ final class LegacySchematic {
         length = root.getShort("Length") & 0xFFFF;
         SchematicReader.requireVolume(width, height, length);
         if (height > MAX_HEIGHT) {
-            throw new UnsupportedSchematicException("A construção passa de " + MAX_HEIGHT + " blocos de altura");
+            throw new UnsupportedSchematicException("too_tall", MAX_HEIGHT);
         }
         blocks = root.getByteArray("Blocks");
         data = root.getByteArray("Data");
         high = root.getByteArray("AddBlocks");
         if (blocks.length < width * height * length || data.length < blocks.length) {
-            throw new IllegalArgumentException("faltam blocos no arquivo");
+            throw new IllegalArgumentException("blocks are missing from the file");
         }
         ListTag list = root.getList("TileEntities", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
@@ -56,7 +56,7 @@ final class LegacySchematic {
 
     static void read(CompoundTag root, SchematicBuilder builder) {
         if (root.getString("Materials").equals("Pocket")) {
-            throw new UnsupportedSchematicException("Arquivos do Minecraft Bedrock não são aceitos");
+            throw new UnsupportedSchematicException("bedrock");
         }
         LegacySchematic schematic = new LegacySchematic(root);
         schematic.reportUnknown(root.getCompound("SchematicaMapping"), builder);
@@ -105,7 +105,7 @@ final class LegacySchematic {
         Map<Integer, String> unknown = new HashMap<>();
         for (int id = 1; id < 4096; id++) {
             if (BlockStateData.upgradeBlock(id << 4).equals("minecraft:air")) {
-                unknown.put(id, "bloco número " + id);
+                unknown.put(id, "ID " + id);
             }
         }
         for (String name : names.getAllKeys()) {
@@ -137,7 +137,7 @@ final class LegacySchematic {
                 .update(References.CHUNK, new Dynamic<>(NbtOps.INSTANCE, chunk), FROM_VERSION, TO_VERSION).getValue();
         ListTag result = converted.getCompound("Level").getList("Sections", Tag.TAG_COMPOUND);
         if (result.size() != sections.size()) {
-            throw new IllegalStateException("O conversor do jogo recusou um trecho do arquivo");
+            throw new IllegalStateException("The game converter refused part of the file");
         }
         for (int i = 0; i < result.size(); i++) {
             CompoundTag section = result.getCompound(i);

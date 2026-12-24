@@ -29,10 +29,10 @@ public final class ReadRegionTool implements McpTool {
 
     @Override
     public String description() {
-        return "Lê os blocos de uma caixa do mundo, entre dois cantos inclusivos. Devolve uma legenda e camadas de baixo "
-                + "para cima: em cada camada, cada linha é um z (norte para sul) e cada caractere é um x (oeste para "
-                + "leste), a partir de min; \".\" é ar. Camadas iguais e seguidas vêm juntas, e as só de ar são "
-                + "omitidas. Limites: " + MAX_SIDE + " por lado e " + MAX_BLOCKS + " blocos no total.";
+        return "Reads the blocks in a box of the world, between two inclusive corners. Returns a legend and layers from "
+                + "bottom to top: in each layer, each row is one z (north to south) and each character is one x (west "
+                + "to east), starting at min; \".\" is air. Consecutive identical layers are merged, and layers of "
+                + "only air are left out. Limits: " + MAX_SIDE + " per side and " + MAX_BLOCKS + " blocks in total.";
     }
 
     @Override
@@ -45,7 +45,7 @@ public final class ReadRegionTool implements McpTool {
         }
         JsonObject dimension = new JsonObject();
         dimension.addProperty("type", "string");
-        dimension.addProperty("description", "Padrão: a dimensão do jogador.");
+        dimension.addProperty("description", "Default: the player's dimension.");
         properties.add("dimension", dimension);
         JsonArray required = new JsonArray();
         properties.keySet().stream().filter(key -> !key.equals("dimension")).forEach(required::add);
@@ -66,19 +66,19 @@ public final class ReadRegionTool implements McpTool {
         for (int side : new int[] {from.getX() - to.getX(), from.getY() - to.getY(), from.getZ() - to.getZ()}) {
             int length = Math.abs(side) + 1;
             if (length > MAX_SIDE) {
-                throw new IllegalArgumentException("Cada lado pode ter até " + MAX_SIDE + " blocos");
+                throw new IllegalArgumentException("Each side can have up to " + MAX_SIDE + " blocks");
             }
             volume *= length;
         }
         if (volume > MAX_BLOCKS) {
-            throw new IllegalArgumentException("A região tem " + volume + " blocos; o limite é " + MAX_BLOCKS);
+            throw new IllegalArgumentException("The region has " + volume + " blocks; the limit is " + MAX_BLOCKS);
         }
         String dimension = arguments.get("dimension") instanceof JsonPrimitive value ? value.getAsString() : null;
         return ServerThread.call(server, () -> {
             var level = Players.level(server, dimension);
             Region region = Region.read(level, from, to);
             if (region.unloadedColumns() > 0) {
-                throw new IllegalStateException("Parte da região não está carregada. Peça ao jogador para chegar mais perto.");
+                throw new IllegalStateException("Part of the region is not loaded. Ask the player to move closer.");
             }
             JsonObject json = describe(region);
             json.addProperty("dimension", level.dimension().location().toString());
@@ -88,7 +88,7 @@ public final class ReadRegionTool implements McpTool {
 
     private static JsonObject describe(Region region) {
         if (region.palette().size() - 1 > SYMBOLS.length()) {
-            throw new IllegalArgumentException("A região tem tipos demais de blocos; leia uma área menor");
+            throw new IllegalArgumentException("The region has too many kinds of blocks; read a smaller area");
         }
         JsonObject legend = new JsonObject();
         for (int i = 1; i < region.palette().size(); i++) {
@@ -141,7 +141,7 @@ public final class ReadRegionTool implements McpTool {
                 return (int) number;
             }
         }
-        throw new IllegalArgumentException(key + " deve ser uma coordenada inteira");
+        throw new IllegalArgumentException(key + " must be an integer coordinate");
     }
 
     private static String symbols() {

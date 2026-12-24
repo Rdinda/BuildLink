@@ -49,14 +49,14 @@ public final class SchematicReader {
             } else if (content.contains("blocks", Tag.TAG_LIST) && content.contains("size", Tag.TAG_LIST)) {
                 readStructure(content, builder);
             } else {
-                throw new UnsupportedSchematicException("Formato não reconhecido. Use .schem, .schematic, .litematic ou .nbt");
+                throw new UnsupportedSchematicException("file_format");
             }
             return builder.build();
         } catch (UnsupportedSchematicException e) {
             throw e;
         } catch (IOException | RuntimeException e) {
-            BuildLink.LOGGER.warn("Arquivo de construção ilegível", e);
-            throw new UnsupportedSchematicException("O arquivo está corrompido ou não é uma construção");
+            BuildLink.LOGGER.warn("Unreadable build file", e);
+            throw new UnsupportedSchematicException("file_unreadable");
         }
     }
 
@@ -70,10 +70,10 @@ public final class SchematicReader {
     /** Recusa áreas absurdas antes de percorrê-las. */
     static void requireVolume(long x, long y, long z) {
         if (x <= 0 || y <= 0 || z <= 0) {
-            throw new IllegalArgumentException("tamanho inválido");
+            throw new IllegalArgumentException("invalid size");
         }
         if (x > MAX_CELLS || y > MAX_CELLS || z > MAX_CELLS || x * y > MAX_CELLS || x * y * z > MAX_CELLS) {
-            throw new UnsupportedSchematicException("A área do arquivo é grande demais");
+            throw new UnsupportedSchematicException("file_area");
         }
     }
 

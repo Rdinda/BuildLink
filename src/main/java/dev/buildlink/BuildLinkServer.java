@@ -23,9 +23,10 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 /** Mantém a conexão da IA ligada enquanto houver um mundo singleplayer aberto. */
 public final class BuildLinkServer {
     private static final String INSTRUCTIONS =
-            "Conexão com o mundo de Minecraft que o jogador tem aberto. Você propõe construções com propose_edit "
-                    + "e o jogador decide: só ele aprova, recusa ou desfaz. Use blocos que existam neste mundo, vistos em "
-                    + "search_blocks, e confira o terreno com read_region.";
+            "Connection to the Minecraft world the player has open. You propose builds with propose_edit and the "
+                    + "player decides: only they can approve, reject or undo. Use blocks that exist in this world, found "
+                    + "with search_blocks, and check the terrain with read_region. Talk to the player and name builds in "
+                    + "the player's own language.";
 
     /** Vale enquanto o jogo estiver aberto e nunca vai para o disco, onde a IA poderia lê-la. */
     private static final String VIEWER_TOKEN = ConnectionSettings.randomToken();
@@ -57,10 +58,10 @@ public final class BuildLinkServer {
             LocalServer http = new LocalServer(port, settings.token(), VIEWER_TOKEN, protocol,
                     new ViewerApi(server, proposals), new Tickets());
             connection = new Connection(http, proposals, settings.token(), VIEWER_TOKEN);
-            BuildLink.LOGGER.info("Conexão da IA disponível em {}", http.mcpUrl());
+            BuildLink.LOGGER.info("AI connection available at {}", http.mcpUrl());
         } catch (IOException e) {
             // O mundo continua utilizável sem a conexão; /buildlink informa que ela está desligada.
-            BuildLink.LOGGER.error("Não foi possível abrir a conexão da IA", e);
+            BuildLink.LOGGER.error("Could not open the AI connection", e);
         }
     }
 

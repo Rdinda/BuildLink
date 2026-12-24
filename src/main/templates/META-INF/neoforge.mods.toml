@@ -11,7 +11,7 @@ displayName="${mod_name}"
 logoFile="buildlink.png"
 logoBlur=false
 description='''
-Conecta uma IA ao mundo aberto, via MCP, para criar e editar construções.
+Connects an AI to your open world, via MCP, to create and edit builds.
 '''
 
 [[dependencies.${mod_id}]]

@@ -8,9 +8,12 @@ import { MoveArrows, type Step } from './arrows';
 import { Character } from './character';
 import { HistoryList } from './history';
 import { BlockMesh } from './mesh';
+import { followGame, plural, text, translatePage } from './text';
 import './style.css';
 
 const POLL_MILLIS = 2000;
+
+translatePage();
 
 const element = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = element<HTMLCanvasElement>('view');
@@ -100,8 +103,6 @@ function show(region: Region): void {
   version = region.version;
 }
 
-const plural = (count: number, one: string, many: string) => `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`;
-
 async function showProposal(): Promise<void> {
   proposalPanel.hidden = !pending;
   if (!pending) {
@@ -123,13 +124,13 @@ async function showProposal(): Promise<void> {
 
   element('proposal-title').textContent = pending.title;
   element('proposal-summary').textContent = [
-    pending.placed && plural(pending.placed, 'bloco novo', 'blocos novos'),
-    pending.replaced && plural(pending.replaced, 'trocado', 'trocados'),
-    pending.removed && plural(pending.removed, 'removido', 'removidos'),
+    pending.placed && plural(pending.placed, text.placed),
+    pending.replaced && plural(pending.replaced, text.replaced),
+    pending.removed && plural(pending.removed, text.removed),
   ].filter(Boolean).join(', ');
   element('proposal-warning').textContent = [
-    pending.containers && `Afeta ${plural(pending.containers, 'bloco com conteúdo', 'blocos com conteúdo')}, como baús.`,
-    proposal.truncated && 'A construção tem detalhes demais e só uma parte aparece na prévia.',
+    pending.containers && text.containers(plural(pending.containers, text.containerBlocks)),
+    proposal.truncated && text.previewTruncated,
   ].filter(Boolean).join(' ');
   element('proposal-ignored').textContent = imported?.id === pending.id ? describeIgnored(imported) : '';
 }
@@ -140,8 +141,7 @@ function describeIgnored({ ignored }: Imported): string {
   const names = Object.keys(ignored);
   if (names.length === 0) return '';
   const total = Object.values(ignored).reduce((sum, count) => sum + count, 0);
-  return `${plural(total, 'bloco ficou', 'blocos ficaram')} de fora, sem equivalente neste jogo: ${
-    names.slice(0, MAX_NAMES).join(', ')}${names.length > MAX_NAMES ? '…' : ''}`;
+  return text.ignored(plural(total, text.blocks), names.slice(0, MAX_NAMES).join(', ') + (names.length > MAX_NAMES ? '…' : ''));
 }
 
 function act(action: Action, target: ProposalSummary | HistoryEntry | null, details = ''): Promise<void> {
@@ -151,7 +151,7 @@ function act(action: Action, target: ProposalSummary | HistoryEntry | null, deta
 async function importFrom(file: File | undefined): Promise<void> {
   if (!file) return;
   await run(async () => {
-    status.textContent = `Lendo ${file.name}…`;
+    status.textContent = text.reading(file.name);
     imported = await importSchematic(file);
     // A leitura da área, logo depois, tira o aviso.
     version = undefined;
@@ -171,7 +171,7 @@ async function run(task: () => Promise<void>): Promise<void> {
   try {
     await task();
   } catch (error) {
-    problem = error instanceof Rejected ? error.message : 'O jogo não respondeu. Confira no jogo antes de tentar de novo.';
+    problem = error instanceof Rejected ? error.message : text.noAnswer;
   }
   await poll();
   if (problem) status.textContent = problem;
@@ -209,16 +209,17 @@ async function showPlayer(current: Player): Promise<void> {
 
 async function refresh(): Promise<void> {
   const world = await fetchWorld();
+  followGame(world.language);
   worldName.textContent = world.world;
   player = world.player;
   pending = world.pending;
   historyList.show(world.history, !!pending, player?.dimension ?? '');
   centerButton.disabled = !player;
   if (!player) {
-    status.textContent = 'Esperando o jogador entrar no mundo…';
+    status.textContent = text.waitingPlayer;
     return;
   }
-  position.textContent = `Você está em ${player.x}, ${player.y}, ${player.z}`;
+  position.textContent = text.position(player.x, player.y, player.z);
   if (!center || center.dimension !== player.dimension) centerOn(player);
   await showPlayer(player);
   await showProposal();
@@ -228,8 +229,8 @@ async function refresh(): Promise<void> {
   if (current !== request) return;
   if (region) {
     show(region);
-    status.textContent = region.truncated ? 'A área tem detalhes demais e só uma parte aparece. Escolha uma área menor.'
-      : region.unloadedColumns > 0 ? 'Parte da área está longe demais e não foi carregada pelo jogo.' : '';
+    status.textContent = region.truncated ? text.areaTruncated
+      : region.unloadedColumns > 0 ? text.areaUnloaded : '';
   } else if (status.dataset.offline) {
     status.textContent = '';
   }
@@ -247,11 +248,11 @@ async function poll(): Promise<void> {
   } catch (error) {
     status.dataset.offline = 'true';
     if (error instanceof Unauthorized) {
-      status.textContent = 'Abra esta página pelo jogo: digite /buildlink no chat e clique em Abrir visualizador 3D.';
+      status.textContent = text.openFromGame;
     } else if (error instanceof Rejected) {
-      status.textContent = `O jogo não conseguiu responder: ${error.message}. Os detalhes estão no log do jogo; a página tenta de novo sozinha.`;
+      status.textContent = text.failed(error.message);
     } else {
-      status.textContent = 'Sem conexão com o jogo. Abra um mundo; a página volta sozinha.';
+      status.textContent = text.offline;
       version = undefined;
     }
   }

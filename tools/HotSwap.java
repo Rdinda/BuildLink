@@ -17,7 +17,7 @@ public class HotSwap {
         try {
             game = attach(args[0]);
         } catch (ConnectException e) {
-            System.err.println("O jogo não está aberto no modo de troca a quente. Abra com: .\\gradlew.bat runClient -Photswap");
+            System.err.println("The game is not running in hot swap mode. Start it with: .\\gradlew.bat runClient -Photswap");
             System.exit(1);
             return;
         }
@@ -39,14 +39,14 @@ public class HotSwap {
                         updated++;
                     } catch (UnsupportedOperationException | LinkageError e) {
                         needsRestart = true;
-                        System.err.println("Exige reiniciar o jogo: " + name + " (" + e.getMessage() + ")");
+                        System.err.println("Needs a game restart: " + name + " (" + e.getMessage() + ")");
                     }
                 }
             }
         } finally {
             game.dispose();
         }
-        System.out.println("Classes atualizadas no jogo: " + updated);
+        System.out.println("Classes updated in the game: " + updated);
         if (needsRestart) {
             System.exit(1);
         }
@@ -56,7 +56,7 @@ public class HotSwap {
         var connector = Bootstrap.virtualMachineManager().attachingConnectors().stream()
                 .filter(candidate -> candidate.name().equals("com.sun.jdi.SocketAttach"))
                 .findFirst()
-                .orElseThrow(() -> new IOException("Conector de depuração indisponível neste Java"));
+                .orElseThrow(() -> new IOException("This Java has no debug connector"));
         var arguments = connector.defaultArguments();
         arguments.get("hostname").setValue("127.0.0.1");
         arguments.get("port").setValue(port);

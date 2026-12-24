@@ -41,10 +41,10 @@ public final class McpProtocol {
         try {
             parsed = JsonParser.parseString(body);
         } catch (JsonParseException e) {
-            return Optional.of(error(JsonNull.INSTANCE, PARSE_ERROR, "JSON inválido"));
+            return Optional.of(error(JsonNull.INSTANCE, PARSE_ERROR, "Invalid JSON"));
         }
         if (!parsed.isJsonObject()) {
-            return Optional.of(error(JsonNull.INSTANCE, INVALID_REQUEST, "Envie uma única mensagem JSON-RPC"));
+            return Optional.of(error(JsonNull.INSTANCE, INVALID_REQUEST, "Send a single JSON-RPC message"));
         }
 
         JsonObject message = parsed.getAsJsonObject();
@@ -54,13 +54,13 @@ public final class McpProtocol {
         }
         String method = string(message.get("method"));
         if (method == null || !"2.0".equals(string(message.get("jsonrpc")))) {
-            return Optional.of(error(id, INVALID_REQUEST, "Mensagem JSON-RPC inválida"));
+            return Optional.of(error(id, INVALID_REQUEST, "Invalid JSON-RPC message"));
         }
         if (!message.has("id")) {
             return Optional.empty();
         }
         if (message.has("params") && !message.get("params").isJsonObject()) {
-            return Optional.of(error(id, INVALID_PARAMS, "params deve ser um objeto"));
+            return Optional.of(error(id, INVALID_PARAMS, "params must be an object"));
         }
         JsonObject params = message.has("params") ? message.getAsJsonObject("params") : new JsonObject();
 
@@ -69,14 +69,14 @@ public final class McpProtocol {
             case "ping" -> result(id, new JsonObject());
             case "tools/list" -> result(id, listTools());
             case "tools/call" -> callTool(id, params);
-            default -> error(id, METHOD_NOT_FOUND, "Método desconhecido: " + method);
+            default -> error(id, METHOD_NOT_FOUND, "Unknown method: " + method);
         });
     }
 
     /** Corpo do erro HTTP para clientes que pedem uma versão desconhecida; eles recuam para initialize. */
     public static String unsupportedVersion() {
         return error(JsonNull.INSTANCE, INVALID_REQUEST,
-                "Versão do MCP não suportada. Use initialize com: " + SUPPORTED_VERSIONS);
+                "Unsupported MCP version. Use initialize with: " + SUPPORTED_VERSIONS);
     }
 
     private static String error(JsonElement id, int code, String message) {
@@ -126,11 +126,11 @@ public final class McpProtocol {
         String name = string(params.get("name"));
         McpTool tool = name == null ? null : tools.get(name);
         if (tool == null) {
-            return error(id, INVALID_PARAMS, "Ferramenta desconhecida: " + name);
+            return error(id, INVALID_PARAMS, "Unknown tool: " + name);
         }
         JsonElement arguments = params.has("arguments") ? params.get("arguments") : new JsonObject();
         if (!arguments.isJsonObject()) {
-            return error(id, INVALID_PARAMS, "arguments deve ser um objeto");
+            return error(id, INVALID_PARAMS, "arguments must be an object");
         }
         try {
             return result(id, toolResult(GSON.toJson(tool.call(arguments.getAsJsonObject())), false));

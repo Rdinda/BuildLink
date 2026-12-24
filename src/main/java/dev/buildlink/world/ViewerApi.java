@@ -4,6 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
+import dev.buildlink.Problem;
+import dev.buildlink.client.GameLanguage;
 import dev.buildlink.client.PlayerSkins;
 import dev.buildlink.client.mesh.SceneMesh;
 import dev.buildlink.edit.History;
@@ -20,6 +22,7 @@ import java.util.Optional;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Vec3i;
+import net.minecraft.locale.Language;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +53,7 @@ public final class ViewerApi implements Api {
             case "region" -> region(query);
             case "proposal" -> Optional.of(proposal());
             case "skin" -> hasGraphics() ? Optional.of(Reply.json(PlayerSkins.read())) : Optional.empty();
-            default -> throw new IllegalArgumentException("Consulta desconhecida: " + path);
+            default -> throw new IllegalArgumentException("Unknown query: " + path);
         };
     }
 
@@ -67,14 +70,14 @@ public final class ViewerApi implements Api {
             case "proposal/approve" -> proposals.approve(id);
             case "proposal/reject" -> proposals.reject(id);
             case "proposal/undo" -> proposals.undo(id);
-            default -> throw new IllegalArgumentException("Ação desconhecida: " + path);
+            default -> throw new IllegalArgumentException("Unknown action: " + path);
         });
     }
 
     @Override
     public Reply upload(String path, Map<String, String> query, byte[] file) throws Exception {
         if (!path.equals("schematic")) {
-            throw new IllegalArgumentException("Envio desconhecido: " + path);
+            throw new IllegalArgumentException("Unknown upload: " + path);
         }
         SchematicImport.Result result = SchematicImport.run(server, proposals, query.getOrDefault("name", ""), file);
         JsonObject ignored = new JsonObject();
@@ -94,13 +97,13 @@ public final class ViewerApi implements Api {
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             // Cai na mensagem abaixo.
         }
-        throw new IllegalArgumentException("Envie o número da proposta e ajustes de até " + MAX_STEP + " blocos");
+        throw new IllegalArgumentException("Send the proposal number and adjustments of up to " + MAX_STEP + " blocks");
     }
 
     private static Direction.Axis axis(String[] words) {
         Direction.Axis axis = words.length > 1 ? Direction.Axis.byName(words[1]) : null;
         if (axis == null) {
-            throw new IllegalArgumentException("O eixo deve ser x, y ou z");
+            throw new IllegalArgumentException("The axis must be x, y or z");
         }
         return axis;
     }
@@ -108,6 +111,7 @@ public final class ViewerApi implements Api {
     private JsonObject world() {
         JsonObject json = new JsonObject();
         json.addProperty("world", server.getWorldData().getLevelName());
+        json.addProperty("language", hasGraphics() ? GameLanguage.code() : Language.DEFAULT);
         json.add("player", Players.owner(server).<JsonElement>map(ViewerApi::describe).orElse(JsonNull.INSTANCE));
         json.add("pending", summary(proposals.pending()));
         JsonArray history = new JsonArray();
@@ -168,7 +172,7 @@ public final class ViewerApi implements Api {
         record Copy(Proposal proposal, BlockPos min, BlockPos max, SceneLevel level) {}
         Copy copy = ServerThread.call(server, () -> {
             Proposal proposal = proposals.pending()
-                    .orElseThrow(() -> new IllegalStateException("Não há proposta pendente"));
+                    .orElseThrow(() -> Problem.unavailable("not_pending"));
             BoundingBox box = BoundingBox.encapsulatingPositions(proposal.changes().keySet()).orElseThrow();
             BlockPos min = new BlockPos(box.minX(), box.minY(), box.minZ());
             BlockPos max = new BlockPos(box.maxX(), box.maxY(), box.maxZ());
@@ -187,7 +191,7 @@ public final class ViewerApi implements Api {
     private Optional<Reply> region(Map<String, String> query) throws Exception {
         int radius = integer(query, "radius");
         if (!RADII.contains(radius)) {
-            throw new IllegalArgumentException("radius deve ser um destes: " + RADII);
+            throw new IllegalArgumentException("radius must be one of: " + RADII);
         }
         BlockPos center = new BlockPos(integer(query, "x"), integer(query, "y"), integer(query, "z"));
         record Copy(Region region, String version, ResourceKey<Level> dimension, SceneLevel level) {}
@@ -241,6 +245,6 @@ public final class ViewerApi implements Api {
         } catch (NumberFormatException e) {
             // Mesmo erro de um valor fora do limite.
         }
-        throw new IllegalArgumentException(key + " deve ser um número inteiro");
+        throw new IllegalArgumentException(key + " must be an integer");
     }
 }

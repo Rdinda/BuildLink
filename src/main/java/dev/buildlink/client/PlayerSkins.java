@@ -38,14 +38,14 @@ public final class PlayerSkins {
     private static JsonObject download() {
         LocalPlayer player = Minecraft.getInstance().player;
         if (player == null) {
-            throw new IllegalStateException("O jogador ainda não entrou no mundo");
+            throw new IllegalStateException("The player has not joined the world yet");
         }
         PlayerSkin skin = player.getSkin();
         RenderSystem.bindTexture(Minecraft.getInstance().getTextureManager().getTexture(skin.texture()).getId());
         int width = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_WIDTH);
         int height = GlStateManager._getTexLevelParameter(GL11.GL_TEXTURE_2D, 0, GL11.GL_TEXTURE_HEIGHT);
         if (width == 0 || height == 0) {
-            throw new IllegalStateException("A skin ainda não foi carregada pelo jogo");
+            throw new IllegalStateException("The game has not loaded the skin yet");
         }
         try (NativeImage image = new NativeImage(width, height, false)) {
             image.downloadTexture(0, false);

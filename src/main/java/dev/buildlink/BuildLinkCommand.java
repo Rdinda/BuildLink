@@ -78,7 +78,7 @@ final class BuildLinkCommand {
                 source.sendSuccess(() -> message, false);
                 return Command.SINGLE_SUCCESS;
             } catch (IllegalStateException | IllegalArgumentException e) {
-                source.sendFailure(Component.literal(e.getMessage()));
+                source.sendFailure(Problem.describe(e));
                 return 0;
             }
         }));

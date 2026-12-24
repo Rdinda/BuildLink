@@ -1,6 +1,7 @@
 package dev.buildlink.edit;
 
 import dev.buildlink.BuildLink;
+import dev.buildlink.Problem;
 import dev.buildlink.edit.History.Change;
 import dev.buildlink.edit.History.Entry;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -70,7 +71,7 @@ public final class Proposals {
 
     public Proposal propose(String title, ServerLevel level, Map<BlockPos, BlockState> requested) {
         if (requested.isEmpty()) {
-            throw new IllegalArgumentException("A proposta não tem blocos");
+            throw Problem.invalid("empty");
         }
         return propose(title, level, Layout.of(requested));
     }
@@ -95,7 +96,7 @@ public final class Proposals {
     /** Devolve uma construção do histórico à prévia. Se ela está no mundo, é desfeita antes. */
     public Proposal reopen(int id) {
         if (pending().isPresent()) {
-            throw new IllegalStateException("Aprove ou recuse a prévia atual primeiro");
+            throw Problem.unavailable("decide_first");
         }
         Entry entry = requireIntact(id);
         if (entry.state() == Proposal.State.APPLIED) {
@@ -112,8 +113,8 @@ public final class Proposals {
         Map<BlockPos, BlockState> requested = layout.blocks();
         for (BlockPos pos : requested.keySet()) {
             if (level.isOutsideBuildHeight(pos)) {
-                throw new IllegalArgumentException("A posição " + pos.toShortString() + " fica fora dos limites de altura, de "
-                        + level.getMinBuildHeight() + " a " + (level.getMaxBuildHeight() - 1));
+                throw Problem.invalid("outside_height", pos.toShortString(), level.getMinBuildHeight(),
+                        level.getMaxBuildHeight() - 1);
             }
         }
         requireLoaded(level, requested.keySet());
@@ -142,7 +143,7 @@ public final class Proposals {
             }
         }
         if (changes.isEmpty()) {
-            throw new IllegalArgumentException("A proposta não muda nada: o mundo já está assim");
+            throw Problem.invalid("no_change");
         }
 
         return new Proposal(id, Proposal.nextRevision(), title, level.dimension(), layout, Collections.unmodifiableMap(changes),
@@ -167,9 +168,9 @@ public final class Proposals {
             proposal.changes().forEach((pos, state) -> place(level, pos, state, changes));
             connectShapes(level, proposal.changes().keySet(), changes);
         } catch (RuntimeException e) {
-            BuildLink.LOGGER.error("Falha ao aplicar a proposta {}; restaurando o mundo", id, e);
+            BuildLink.LOGGER.error("Could not apply proposal {}; restoring the world", id, e);
             restore(level, changes, false);
-            throw new IllegalStateException("O jogo recusou um dos blocos e nada foi alterado: " + e.getMessage(), e);
+            throw Problem.unavailable(e, "refused", String.valueOf(e.getMessage()));
         }
 
         history.setPending(null);
@@ -183,7 +184,7 @@ public final class Proposals {
     public UndoResult undo(int id) {
         Entry entry = requireIntact(id);
         if (entry.state() != Proposal.State.APPLIED) {
-            throw new IllegalStateException("Esta construção não está no mundo");
+            throw Problem.unavailable("not_built");
         }
         requireNothingOnTop(entry);
         ServerLevel level = level(entry.dimension());
@@ -202,16 +203,16 @@ public final class Proposals {
         for (Entry later : entries.subList(entries.indexOf(entry) + 1, entries.size())) {
             if (later.state() == Proposal.State.APPLIED && later.dimension().equals(entry.dimension())
                     && Arrays.stream(later.changedPositions()).anyMatch(positions::contains)) {
-                throw new IllegalStateException("Desfaça antes \"" + later.title() + "\", que mexeu nos mesmos blocos");
+                throw Problem.unavailable("built_over", later.title());
             }
         }
     }
 
     private Entry requireIntact(int id) {
         Entry entry = history.entry(id)
-                .orElseThrow(() -> new IllegalStateException("Esta construção não está mais no histórico"));
+                .orElseThrow(() -> Problem.unavailable("not_in_history"));
         if (!entry.intact()) {
-            throw new IllegalStateException("Falta o mod de alguns blocos desta construção");
+            throw Problem.unavailable("missing_mod");
         }
         return entry;
     }
@@ -304,7 +305,7 @@ public final class Proposals {
     private Proposal requirePending(int id) {
         Proposal proposal = history.pending();
         if (proposal == null || proposal.id() != id) {
-            throw new IllegalStateException("Esta proposta não está mais pendente");
+            throw Problem.unavailable("not_pending");
         }
         return proposal;
     }
@@ -312,7 +313,7 @@ public final class Proposals {
     private ServerLevel level(ResourceKey<Level> dimension) {
         ServerLevel level = server.getLevel(dimension);
         if (level == null) {
-            throw new IllegalStateException("A dimensão " + dimension.location() + " não existe mais");
+            throw Problem.unavailable("missing_dimension", dimension.location().toString());
         }
         return level;
     }
@@ -320,8 +321,7 @@ public final class Proposals {
     private static void requireLoaded(ServerLevel level, Iterable<BlockPos> positions) {
         for (BlockPos pos : positions) {
             if (!isLoaded(level, pos)) {
-                throw new IllegalStateException("Parte da construção está longe demais, em " + pos.toShortString()
-                        + ". O jogador precisa chegar mais perto ou aumentar a distância de renderização.");
+                throw Problem.unavailable("too_far", pos.toShortString());
             }
         }
     }

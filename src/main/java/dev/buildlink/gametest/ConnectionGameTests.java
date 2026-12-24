@@ -104,7 +104,7 @@ public final class ConnectionGameTests {
                 request("read_region", box(new BlockPos(1_000_000, 0, 0), new BlockPos(1_000_001, 0, 0)));
         helper.succeedWhen(() -> {
             helper.assertTrue(response.isDone(), "sem resposta");
-            helper.assertTrue(response.join().toString().contains("não está carregada"), "deveria recusar");
+            helper.assertTrue(response.join().toString().contains("is not loaded"), "deveria recusar");
         });
     }
 

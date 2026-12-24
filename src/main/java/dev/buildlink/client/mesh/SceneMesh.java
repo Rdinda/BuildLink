@@ -150,7 +150,7 @@ public final class SceneMesh {
         try {
             return tile.read();
         } catch (RuntimeException e) {
-            LOGGER.warn("Uma textura não pôde ser lida para a página: {}", tile, e);
+            LOGGER.warn("Could not read a texture for the viewer: {}", tile, e);
             return Tile.Blank.INSTANCE.read();
         }
     }
@@ -293,7 +293,7 @@ public final class SceneMesh {
             opaque.truncate(opaqueSize);
             translucent.truncate(translucentSize);
             if (broken.add(state)) {
-                LOGGER.warn("O bloco {} falhou ao ser montado para a página", state, e);
+                LOGGER.warn("Block {} could not be drawn for the viewer", state, e);
             }
             return false;
         }

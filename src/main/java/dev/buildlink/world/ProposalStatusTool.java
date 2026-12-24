@@ -27,9 +27,9 @@ public final class ProposalStatusTool implements McpTool {
 
     @Override
     public String description() {
-        return "Informa a situação de uma proposta: pending (esperando o jogador), applied (no mundo), rejected "
-                + "(recusada), superseded (trocada por outra) ou undone (aplicada e desfeita). O jogador pode mover, girar e "
-                + "mudar o tamanho: min e size, quando presentes, dizem onde a construção ficou.";
+        return "Tells the state of a proposal: pending (waiting for the player), applied (in the world), rejected, "
+                + "superseded (replaced by another) or undone (applied, then undone). The player can move, rotate and "
+                + "resize it: min and size, when present, tell where the build ended up.";
     }
 
     @Override
@@ -42,14 +42,14 @@ public final class ProposalStatusTool implements McpTool {
     @Override
     public JsonElement call(JsonObject arguments) throws Exception {
         if (!(arguments.get("id") instanceof JsonPrimitive value && value.isNumber())) {
-            throw new IllegalArgumentException("id deve ser um número inteiro");
+            throw new IllegalArgumentException("id must be an integer");
         }
         int id = value.getAsInt();
         return ServerThread.call(server, () -> {
             JsonObject json = new JsonObject();
             json.addProperty("id", id);
             json.addProperty("state", proposals.state(id)
-                    .orElseThrow(() -> new IllegalArgumentException("Não há proposta " + id + " no histórico deste mundo"))
+                    .orElseThrow(() -> new IllegalArgumentException("There is no proposal " + id + " in this world's history"))
                     .name().toLowerCase(Locale.ROOT));
             proposals.pending().filter(proposal -> proposal.id() == id).ifPresent(proposal -> {
                 json.add("min", describe(proposal.layout().min()));

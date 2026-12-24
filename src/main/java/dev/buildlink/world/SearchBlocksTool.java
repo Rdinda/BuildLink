@@ -33,21 +33,21 @@ public final class SearchBlocksTool implements McpTool {
 
     @Override
     public String description() {
-        return "Busca blocos que existem neste mundo, inclusive os de mods. Devolve o ID, o nome e os estados "
-                + "possíveis, com o valor padrão de cada um. Use só IDs devolvidos aqui.";
+        return "Searches the blocks that exist in this world, including modded ones. Returns the ID, the name and the "
+                + "possible states, with the default value of each. Only use IDs returned here.";
     }
 
     @Override
     public JsonObject inputSchema() {
         JsonObject properties = new JsonObject();
         properties.add("query", property("string",
-                "Palavras que devem aparecer no ID ou no nome, por exemplo \"oak stairs\". Vazio lista todos."));
-        properties.add("mod", property("string", "ID do mod, por exemplo \"minecraft\" ou \"create\"."));
-        JsonObject limit = property("integer", "Máximo de resultados. Padrão: " + DEFAULT_LIMIT + ".");
+                "Words that must appear in the ID or the name, for example \"oak stairs\". Empty lists everything."));
+        properties.add("mod", property("string", "Mod ID, for example \"minecraft\" or \"create\"."));
+        JsonObject limit = property("integer", "Maximum number of results. Default: " + DEFAULT_LIMIT + ".");
         limit.addProperty("minimum", 1);
         limit.addProperty("maximum", MAX_LIMIT);
         properties.add("limit", limit);
-        JsonObject offset = property("integer", "Quantos resultados pular, para ver a próxima página.");
+        JsonObject offset = property("integer", "How many results to skip, to see the next page.");
         offset.addProperty("minimum", 0);
         properties.add("offset", offset);
 
@@ -131,7 +131,7 @@ public final class SearchBlocksTool implements McpTool {
         if (arguments.get(key) instanceof JsonPrimitive value && value.isString()) {
             return value.getAsString();
         }
-        throw new IllegalArgumentException(key + " deve ser um texto");
+        throw new IllegalArgumentException(key + " must be a string");
     }
 
     private static int integer(JsonObject arguments, String key, int fallback, int min, int max) {
@@ -144,6 +144,6 @@ public final class SearchBlocksTool implements McpTool {
                 return (int) number;
             }
         }
-        throw new IllegalArgumentException(key + " deve ser um número inteiro entre " + min + " e " + max);
+        throw new IllegalArgumentException(key + " must be an integer between " + min + " and " + max);
     }
 }

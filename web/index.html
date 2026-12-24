@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="pt-BR">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>BuildLink</title>
   </head>
   <body>
-    <canvas id="view" aria-label="Visualização 3D do mundo aberto"></canvas>
+    <canvas id="view" data-label="view"></canvas>
     <div id="overlay">
       <header>
         <div>
@@ -14,21 +14,21 @@
           <p id="position"></p>
         </div>
         <label>
-          Área
+          <span data-text="area"></span>
           <select id="radius">
             <option value="16">33 × 33</option>
             <option value="32" selected>65 × 65</option>
             <option value="48">97 × 97</option>
           </select>
         </label>
-        <button id="center" type="button" disabled>Centralizar no jogador</button>
-        <button id="import" type="button" title="Aceita .schem, .schematic, .litematic e .nbt. Você também pode soltar o arquivo na página.">Importar construção</button>
+        <button id="center" type="button" data-text="center" disabled></button>
+        <button id="import" type="button" data-hint="importHint" data-text="import"></button>
         <input id="import-file" type="file" accept=".schem,.schematic,.litematic,.nbt" hidden />
       </header>
-      <p id="status" role="status">Conectando ao jogo…</p>
+      <p id="status" role="status" data-text="connecting"></p>
       <details id="history">
-        <summary>Histórico</summary>
-        <fieldset id="history-actions" aria-label="Histórico de construções">
+        <summary data-text="history"></summary>
+        <fieldset id="history-actions" data-label="historyList">
           <ul id="history-list"></ul>
         </fieldset>
       </details>
@@ -39,41 +39,41 @@
       <p id="proposal-warning" class="warning"></p>
       <p id="proposal-ignored" class="warning"></p>
       <fieldset id="adjustments">
-        <legend>Ajustes</legend>
+        <legend data-text="adjustments"></legend>
         <div class="row">
-          <span>Girar</span>
-          <button data-turn="-1" type="button" aria-label="Girar para a esquerda">↺ 90°</button>
-          <button data-turn="1" type="button" aria-label="Girar para a direita">↻ 90°</button>
-        </div>
-        <div class="row">
-          <span>Leste-oeste: <output id="size-x"></output></span>
-          <button data-resize="x -1" type="button" aria-label="Diminuir no sentido leste-oeste">−</button>
-          <button data-resize="x 1" type="button" aria-label="Aumentar no sentido leste-oeste">+</button>
+          <span data-text="turn"></span>
+          <button data-turn="-1" type="button" data-label="turnLeft">↺ 90°</button>
+          <button data-turn="1" type="button" data-label="turnRight">↻ 90°</button>
         </div>
         <div class="row">
-          <span>Norte-sul: <output id="size-z"></output></span>
-          <button data-resize="z -1" type="button" aria-label="Diminuir no sentido norte-sul">−</button>
-          <button data-resize="z 1" type="button" aria-label="Aumentar no sentido norte-sul">+</button>
+          <span><span data-text="sizeX"></span> <output id="size-x"></output></span>
+          <button data-resize="x -1" type="button" data-label="shrinkX">−</button>
+          <button data-resize="x 1" type="button" data-label="growX">+</button>
         </div>
         <div class="row">
-          <span>Altura: <output id="size-y"></output></span>
-          <button data-resize="y -1" type="button" aria-label="Diminuir a altura">−</button>
-          <button data-resize="y 1" type="button" aria-label="Aumentar a altura">+</button>
+          <span><span data-text="sizeZ"></span> <output id="size-z"></output></span>
+          <button data-resize="z -1" type="button" data-label="shrinkZ">−</button>
+          <button data-resize="z 1" type="button" data-label="growZ">+</button>
         </div>
-        <div class="moves" role="group" aria-label="Mover">
-          <button data-move="0 0 -1" type="button">Norte</button>
-          <button data-move="0 0 1" type="button">Sul</button>
-          <button data-move="0 1 0" type="button">Subir</button>
-          <button data-move="-1 0 0" type="button">Oeste</button>
-          <button data-move="1 0 0" type="button">Leste</button>
-          <button data-move="0 -1 0" type="button">Descer</button>
+        <div class="row">
+          <span><span data-text="sizeY"></span> <output id="size-y"></output></span>
+          <button data-resize="y -1" type="button" data-label="shrinkY">−</button>
+          <button data-resize="y 1" type="button" data-label="growY">+</button>
         </div>
-        <p class="hint">Ou clique nas setas em volta da prévia. Com Shift, move 5 blocos.</p>
+        <div class="moves" role="group" data-label="move">
+          <button data-move="0 0 -1" type="button" data-text="north"></button>
+          <button data-move="0 0 1" type="button" data-text="south"></button>
+          <button data-move="0 1 0" type="button" data-text="up"></button>
+          <button data-move="-1 0 0" type="button" data-text="west"></button>
+          <button data-move="1 0 0" type="button" data-text="east"></button>
+          <button data-move="0 -1 0" type="button" data-text="down"></button>
+        </div>
+        <p class="hint" data-text="arrowsHint"></p>
       </fieldset>
       <div class="actions">
-        <button id="approve" class="primary" type="button">Aprovar</button>
-        <button id="reject" type="button">Recusar</button>
-        <button id="show-proposal" type="button">Ver de perto</button>
+        <button id="approve" class="primary" type="button" data-text="approve"></button>
+        <button id="reject" type="button" data-text="reject"></button>
+        <button id="show-proposal" type="button" data-text="closeUp"></button>
       </div>
     </section>
     <script type="module" src="/src/main.ts"></script>

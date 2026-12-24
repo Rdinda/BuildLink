@@ -1,5 +1,6 @@
 package dev.buildlink.edit;
 
+import dev.buildlink.Problem;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -133,10 +134,10 @@ public final class Layout {
         Axis local = axis == Axis.Y || turns % 2 == 0 ? axis : axis == Axis.X ? Axis.Z : Axis.X;
         Vec3i next = growth.relative(local, amount);
         if (original.size().get(local) + next.get(local) < 1) {
-            throw new IllegalArgumentException("Não dá para diminuir mais");
+            throw Problem.invalid("smallest");
         }
         if (next.get(local) > MAX_GROWTH) {
-            throw new IllegalArgumentException("Não dá para aumentar mais");
+            throw Problem.invalid("largest");
         }
         return new Layout(original, next, turns, pivot);
     }
@@ -169,7 +170,7 @@ public final class Layout {
             slices.get(i).forEach((pos, state) -> result.put(pos.relative(axis, offset), state));
         }
         if (result.size() > MAX_BLOCKS) {
-            throw new IllegalArgumentException("Passaria do limite de " + MAX_BLOCKS + " blocos");
+            throw Problem.invalid("too_many_blocks", MAX_BLOCKS);
         }
         return new Piece(result, piece.size().relative(axis, amount));
     }
@@ -202,7 +203,7 @@ public final class Layout {
             }
         }
         if (best < 0) {
-            throw new IllegalArgumentException("Não há um trecho liso para mudar o tamanho nesta direção");
+            throw Problem.invalid("nothing_plain");
         }
         return best;
     }

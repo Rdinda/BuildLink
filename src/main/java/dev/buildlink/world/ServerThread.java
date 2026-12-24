@@ -1,5 +1,6 @@
 package dev.buildlink.world;
 
+import dev.buildlink.Problem;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -16,7 +17,7 @@ final class ServerThread {
         try {
             return server.submit(task).get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (TimeoutException e) {
-            throw new IllegalStateException("O jogo não respondeu em " + TIMEOUT_SECONDS + " segundos", e);
+            throw Problem.unavailable(e, "timeout");
         } catch (ExecutionException e) {
             throw e.getCause() instanceof Exception cause ? cause : e;
         }

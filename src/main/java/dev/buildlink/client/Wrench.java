@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.buildlink.BuildLink;
 import dev.buildlink.BuildLinkServer;
+import dev.buildlink.Problem;
 import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
 import java.util.List;
@@ -122,7 +123,7 @@ public final class Wrench {
         Proposals proposals = proposals().get();
         minecraft.getSingleplayerServer().submit(() -> action.accept(proposals)).exceptionally(error -> {
             Throwable cause = error instanceof CompletionException && error.getCause() != null ? error.getCause() : error;
-            tell(Component.literal(String.valueOf(cause.getMessage())));
+            tell(Problem.describe(cause));
             return null;
         });
     }

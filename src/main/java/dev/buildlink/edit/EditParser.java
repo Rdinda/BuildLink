@@ -34,9 +34,9 @@ public final class EditParser {
         EditParser parser = new EditParser(blocks);
         for (int i = 0; i < operations.size(); i++) {
             try {
-                parser.add(object(operations.get(i), "a operação"));
+                parser.add(object(operations.get(i), "the operation"));
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Operação " + (i + 1) + ": " + e.getMessage(), e);
+                throw new IllegalArgumentException("Operation " + (i + 1) + ": " + e.getMessage(), e);
             }
         }
         return parser.result;
@@ -47,7 +47,7 @@ public final class EditParser {
             case "fill" -> fill(operation);
             case "set" -> set(operation);
             case "layers" -> layers(operation);
-            default -> throw new IllegalArgumentException("op deve ser fill, set ou layers");
+            default -> throw new IllegalArgumentException("op must be fill, set or layers");
         }
     }
 
@@ -57,7 +57,7 @@ public final class EditParser {
         BlockState state = block(string(operation, "block"));
         String mode = operation.has("mode") ? string(operation, "mode") : "solid";
         if (!mode.equals("solid") && !mode.equals("walls") && !mode.equals("shell")) {
-            throw new IllegalArgumentException("mode deve ser solid, walls ou shell");
+            throw new IllegalArgumentException("mode must be solid, walls or shell");
         }
         int minX = Math.min(from.getX(), to.getX());
         int maxX = Math.max(from.getX(), to.getX());
@@ -67,7 +67,7 @@ public final class EditParser {
         int maxZ = Math.max(from.getZ(), to.getZ());
         // Conferido antes do laço, para uma caixa enorme e oca não ocupar o servidor.
         if ((maxX - minX + 1L) * (maxY - minY + 1L) * (maxZ - minZ + 1L) > 8L * MAX_BLOCKS) {
-            throw new IllegalArgumentException("a caixa é grande demais; divida a construção");
+            throw new IllegalArgumentException("the box is too large; split the build");
         }
         for (int y = minY; y <= maxY; y++) {
             for (int z = minZ; z <= maxZ; z++) {
@@ -97,22 +97,22 @@ public final class EditParser {
         legend.put('.', Blocks.AIR.defaultBlockState());
         object(operation.get("legend"), "legend").asMap().forEach((symbol, id) -> {
             if (symbol.length() != 1 || symbol.equals(".") || symbol.equals(" ")) {
-                throw new IllegalArgumentException("cada símbolo da legenda deve ser um caractere, exceto \".\" e espaço");
+                throw new IllegalArgumentException("each legend symbol must be a single character other than \".\" and space");
             }
             legend.put(symbol.charAt(0), block(text(id, "legend." + symbol)));
         });
 
         for (JsonElement element : array(operation.get("layers"), "layers")) {
-            JsonObject layer = object(element, "cada camada");
+            JsonObject layer = object(element, "each layer");
             int fromY = integer(layer.get("y_from"), "y_from");
             int toY = layer.has("y_to") ? integer(layer.get("y_to"), "y_to") : fromY;
             if (toY < fromY || toY - fromY > 4096) {
-                throw new IllegalArgumentException("y_to deve ser maior ou igual a y_from");
+                throw new IllegalArgumentException("y_to must be greater than or equal to y_from");
             }
             JsonArray rows = array(layer.get("rows"), "rows");
             for (int y = fromY; y <= toY; y++) {
                 for (int z = 0; z < rows.size(); z++) {
-                    String row = text(rows.get(z), "cada linha");
+                    String row = text(rows.get(z), "each row");
                     for (int x = 0; x < row.length(); x++) {
                         char symbol = row.charAt(x);
                         if (symbol == ' ') {
@@ -120,7 +120,7 @@ public final class EditParser {
                         }
                         BlockState state = legend.get(symbol);
                         if (state == null) {
-                            throw new IllegalArgumentException("o símbolo \"" + symbol + "\" não está na legenda");
+                            throw new IllegalArgumentException("the symbol \"" + symbol + "\" is not in the legend");
                         }
                         put(new BlockPos(minX + x, y, minZ + z), state);
                     }
@@ -132,7 +132,7 @@ public final class EditParser {
     private void put(BlockPos pos, BlockState state) {
         result.put(pos, state);
         if (result.size() > MAX_BLOCKS) {
-            throw new IllegalArgumentException("a proposta passa de " + MAX_BLOCKS + " blocos; divida a construção");
+            throw new IllegalArgumentException("the proposal is over " + MAX_BLOCKS + " blocks; split the build");
         }
     }
 
@@ -141,18 +141,18 @@ public final class EditParser {
             StringReader reader = new StringReader(text);
             BlockState state = BlockStateParser.parseForBlock(blocks, reader, false).blockState();
             if (reader.canRead()) {
-                throw new IllegalArgumentException("bloco inválido \"" + text + "\": dados NBT não são aceitos");
+                throw new IllegalArgumentException("invalid block \"" + text + "\": NBT data is not accepted");
             }
             return state;
         } catch (CommandSyntaxException e) {
-            throw new IllegalArgumentException("bloco inválido \"" + text + "\": " + e.getMessage(), e);
+            throw new IllegalArgumentException("invalid block \"" + text + "\": " + e.getMessage(), e);
         }
     }
 
     private static BlockPos position(JsonElement element) {
-        JsonArray array = array(element, "cada posição");
+        JsonArray array = array(element, "each position");
         if (array.size() != 3) {
-            throw new IllegalArgumentException("cada posição deve ser [x, y, z]");
+            throw new IllegalArgumentException("each position must be [x, y, z]");
         }
         return new BlockPos(integer(array.get(0), "x"), integer(array.get(1), "y"), integer(array.get(2), "z"));
     }
@@ -164,7 +164,7 @@ public final class EditParser {
                 return (int) number;
             }
         }
-        throw new IllegalArgumentException(name + " deve ser um número inteiro");
+        throw new IllegalArgumentException(name + " must be an integer");
     }
 
     private static String string(JsonObject object, String key) {
@@ -175,20 +175,20 @@ public final class EditParser {
         if (element instanceof JsonPrimitive value && value.isString()) {
             return value.getAsString();
         }
-        throw new IllegalArgumentException(name + " deve ser um texto");
+        throw new IllegalArgumentException(name + " must be a string");
     }
 
     private static JsonArray array(JsonElement element, String name) {
         if (element instanceof JsonArray array) {
             return array;
         }
-        throw new IllegalArgumentException(name + " deve ser uma lista");
+        throw new IllegalArgumentException(name + " must be a list");
     }
 
     private static JsonObject object(JsonElement element, String name) {
         if (element instanceof JsonObject object) {
             return object;
         }
-        throw new IllegalArgumentException(name + " deve ser um objeto");
+        throw new IllegalArgumentException(name + " must be an object");
     }
 }

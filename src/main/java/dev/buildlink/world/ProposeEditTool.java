@@ -15,21 +15,21 @@ import net.minecraft.server.MinecraftServer;
 public final class ProposeEditTool implements McpTool {
     private static final String SCHEMA = """
             {"type": "object", "additionalProperties": false, "required": ["title", "operations"], "properties": {
-              "title": {"type": "string", "maxLength": 60, "description": "Nome curto da construção, mostrado ao jogador."},
-              "dimension": {"type": "string", "description": "Padrão: a dimensão do jogador."},
-              "operations": {"type": "array", "minItems": 1, "description": "Aplicadas em ordem; as posteriores prevalecem.", "items": {
+              "title": {"type": "string", "maxLength": 60, "description": "Short name for the build, shown to the player, in the player's language."},
+              "dimension": {"type": "string", "description": "Default: the player's dimension."},
+              "operations": {"type": "array", "minItems": 1, "description": "Applied in order; later ones win.", "items": {
                 "type": "object", "required": ["op"], "properties": {
                   "op": {"type": "string", "enum": ["fill", "set", "layers"]},
-                  "block": {"type": "string", "description": "fill e set. ID com estados, por exemplo minecraft:oak_stairs[facing=east]. Use minecraft:air para remover."},
-                  "from": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3, "description": "fill: canto [x, y, z]."},
-                  "to": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3, "description": "fill: canto oposto, inclusivo."},
-                  "mode": {"type": "string", "enum": ["solid", "walls", "shell"], "description": "fill: tudo, só as quatro paredes, ou paredes com piso e teto. Padrão: solid."},
-                  "positions": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3}, "description": "set: lista de [x, y, z]."},
-                  "min": {"type": "object", "properties": {"x": {"type": "integer"}, "z": {"type": "integer"}}, "required": ["x", "z"], "description": "layers: canto noroeste."},
-                  "legend": {"type": "object", "additionalProperties": {"type": "string"}, "description": "layers: um caractere para cada bloco."},
+                  "block": {"type": "string", "description": "fill and set. ID with states, for example minecraft:oak_stairs[facing=east]. Use minecraft:air to remove."},
+                  "from": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3, "description": "fill: corner [x, y, z]."},
+                  "to": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3, "description": "fill: opposite corner, inclusive."},
+                  "mode": {"type": "string", "enum": ["solid", "walls", "shell"], "description": "fill: everything, only the four walls, or walls with floor and ceiling. Default: solid."},
+                  "positions": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}, "minItems": 3, "maxItems": 3}, "description": "set: list of [x, y, z]."},
+                  "min": {"type": "object", "properties": {"x": {"type": "integer"}, "z": {"type": "integer"}}, "required": ["x", "z"], "description": "layers: northwest corner."},
+                  "legend": {"type": "object", "additionalProperties": {"type": "string"}, "description": "layers: one character per block."},
                   "layers": {"type": "array", "items": {"type": "object", "required": ["y_from", "rows"], "properties": {
                     "y_from": {"type": "integer"}, "y_to": {"type": "integer"}, "rows": {"type": "array", "items": {"type": "string"}}}},
-                    "description": "layers: como em read_region. \\".\\" é ar e espaço mantém o bloco atual."}
+                    "description": "layers: same as in read_region. \\".\\" is air and a space keeps the current block."}
                 }}}
             }}""";
 
@@ -48,10 +48,10 @@ public final class ProposeEditTool implements McpTool {
 
     @Override
     public String description() {
-        return "Propõe uma construção ou mudança, de até " + EditParser.MAX_BLOCKS + " blocos. Não altera o mundo: o "
-                + "jogador vê a prévia e decide se aprova. Uma proposta nova substitui a pendente. Antes, use "
-                + "read_region para conhecer o terreno. Portas, camas e plantas altas precisam das duas metades. "
-                + "Cercas, escadas e vidraças se conectam sozinhas.";
+        return "Proposes a build or a change of up to " + EditParser.MAX_BLOCKS + " blocks. It does not change the "
+                + "world: the player sees a preview and decides whether to approve it. A new proposal replaces the "
+                + "pending one. Use read_region first to learn the terrain. Doors, beds and tall plants need both "
+                + "halves. Fences, stairs and glass panes connect on their own.";
     }
 
     @Override
@@ -68,10 +68,10 @@ public final class ProposeEditTool implements McpTool {
     public JsonElement call(JsonObject arguments) throws Exception {
         String title = arguments.get("title") instanceof JsonPrimitive value ? value.getAsString().strip() : "";
         if (title.isEmpty() || title.length() > Proposal.MAX_TITLE) {
-            throw new IllegalArgumentException("title deve ter de 1 a " + Proposal.MAX_TITLE + " caracteres");
+            throw new IllegalArgumentException("title must have 1 to " + Proposal.MAX_TITLE + " characters");
         }
         if (!(arguments.get("operations") instanceof JsonArray operations)) {
-            throw new IllegalArgumentException("operations deve ser uma lista");
+            throw new IllegalArgumentException("operations must be a list");
         }
         String dimension = arguments.get("dimension") instanceof JsonPrimitive value ? value.getAsString() : null;
         var changes = EditParser.parse(operations, server.registryAccess().lookupOrThrow(Registries.BLOCK));
@@ -84,8 +84,8 @@ public final class ProposeEditTool implements McpTool {
             json.addProperty("replaced", proposal.replaced());
             json.addProperty("removed", proposal.removed());
             json.addProperty("containers_affected", proposal.containers());
-            json.addProperty("next", "Avise o jogador que a prévia está pronta e espere a decisão dele. "
-                    + "Consulte proposal_status quando ele disser que decidiu.");
+            json.addProperty("next", "Tell the player that the preview is ready and wait for their decision. "
+                    + "Check proposal_status once they say they have decided.");
             return json;
         });
     }
