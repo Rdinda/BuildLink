@@ -41,13 +41,7 @@ BuildLink é um mod para mundos singleplayer que liga uma IA ao mundo aberto por
 
 Você precisa do Minecraft 1.21.1 com o [NeoForge](https://neoforged.net) 21.1.268 ou mais novo da linha 21.1.
 
-Ainda não há versão pronta para baixar. Por enquanto, compile o mod com o JDK 21 e o Node.js 22 (no Linux e no macOS, use `./gradlew`):
-
-```powershell
-.\gradlew.bat build
-```
-
-Depois, copie `build/libs/buildlink-0.1.0.jar` para a pasta `mods` do jogo ou do modpack.
+Baixe o `.jar` da [versão mais recente](https://github.com/Rdinda/BuildLink/releases/latest) e coloque-o na pasta `mods` do jogo ou do modpack.
 
 ## Conectar a IA
 

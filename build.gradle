@@ -208,6 +208,15 @@ tasks.named('processResources', ProcessResources) {
     from(tasks.named('webBuild')) {
         into 'buildlink-web'
     }
+    // As licenças do mod, do modelo do NeoForge e do Three.js, que vai dentro da página.
+    from(['LICENSE', 'TEMPLATE_LICENSE.txt']) {
+        into 'META-INF/licenses'
+    }
+    dependsOn 'webInstall'
+    from('web/node_modules/three/LICENSE') {
+        into 'META-INF/licenses'
+        rename { 'THREE_LICENSE.txt' }
+    }
 }
 
 // Example configuration to allow publishing using the maven-publish plugin
