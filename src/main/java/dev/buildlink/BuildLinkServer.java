@@ -1,5 +1,6 @@
 package dev.buildlink;
 
+import dev.buildlink.edit.History;
 import dev.buildlink.edit.Proposals;
 import dev.buildlink.http.LocalServer;
 import dev.buildlink.http.Tickets;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import net.minecraft.server.MinecraftServer;
 import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 
@@ -46,7 +48,8 @@ public final class BuildLinkServer {
         try {
             ConnectionSettings settings = ConnectionSettings.loadOrCreate(ConnectionSettings.defaultFile());
             String version = ModList.get().getModFileById(BuildLink.MOD_ID).versionString();
-            Proposals proposals = new Proposals(server, proposal -> BuildLinkCommand.announce(server, proposal));
+            Proposals proposals = new Proposals(server,
+                    server.overworld().getDataStorage().computeIfAbsent(History.FACTORY, History.FILE), proposal -> BuildLinkCommand.announce(server, proposal));
             McpProtocol protocol = new McpProtocol(version, INSTRUCTIONS,
                     List.of(new WorldInfoTool(server), new SearchBlocksTool(server), new ReadRegionTool(server),
                             new ProposeEditTool(server, proposals), new ProposalStatusTool(server, proposals)));
@@ -58,6 +61,15 @@ public final class BuildLinkServer {
         } catch (IOException e) {
             // O mundo continua utilizável sem a conexão; /buildlink informa que ela está desligada.
             BuildLink.LOGGER.error("Não foi possível abrir a conexão da IA", e);
+        }
+    }
+
+    /** A prévia fica guardada com o mundo: ao voltar, o jogador recebe de novo os botões para decidir. */
+    static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        MinecraftServer server = event.getEntity().getServer();
+        if (server != null && server.isSingleplayerOwner(event.getEntity().getGameProfile())) {
+            connection().flatMap(current -> current.proposals().pending())
+                    .ifPresent(proposal -> BuildLinkCommand.announce(server, proposal));
         }
     }
 

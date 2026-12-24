@@ -12,8 +12,8 @@
 - Mudança no design: ele previa escrever em lotes. No tamanho máximo, o jogo para por cerca de 0,3 s.
 - A IA não aprova: a página usa uma chave própria, que só sai pelo link de `/buildlink` e não é gravada em disco.
 - Baús e similares substituídos têm o conteúdo guardado para o desfazer, sem derrubar itens. A prévia avisa quando isso ocorre.
-- Desfazer vai da mais recente para a mais antiga e não mexe em posições cujo bloco mudou depois.
-- Propostas e desfazer duram enquanto o mundo estiver aberto. Guardar em disco fica para a etapa do histórico.
+- Desfazer ia da mais recente para a mais antiga; desde a etapa 4, vale para qualquer uma sem outra por cima. Não mexe em posições cujo bloco mudou depois.
+- Propostas e desfazer duram enquanto o mundo estiver aberto. Desde a etapa 4, ficam salvos com o mundo.
 - Ajustes do jogador (pedidos em 2026-12-23): mover, girar e redimensionar a prévia, no jogo com a chave e na página. `edit/Layout` recalcula tudo a partir do original, então os ajustes são reversíveis.
 
 ## Tarefas

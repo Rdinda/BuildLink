@@ -44,6 +44,10 @@ Navegador (web) ───┘
 
 A IA não aprova a própria proposta: isso fica com o jogador.
 
+### Histórico
+
+Um `SavedData` do mundo (`data/buildlink_history.dat`) guarda a prévia atual, as últimas 20 construções aplicadas e as últimas 20 desfeitas, recusadas ou trocadas. Ele acompanha o mundo em cópias e é salvo com ele, e também logo após cada aprovação, porque o jogo grava os blocos antes do salvamento automático. Depois de uma queda, o histórico pode ainda mostrar como construída uma obra que acabou de ser desfeita; desfazê-la de novo não muda nada.
+
 ### Segurança
 
 - Escuta apenas em `127.0.0.1`.

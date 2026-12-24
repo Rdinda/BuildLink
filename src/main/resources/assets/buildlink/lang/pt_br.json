@@ -32,5 +32,14 @@
   "buildlink.wrench.undo": "Desfazer",
   "buildlink.wrench.close": "Fechar",
   "buildlink.wrench.empty": "Nenhuma prévia. Peça uma construção à IA.",
-  "buildlink.wrench.hint": "Setas: clique move 1, agachado move 5."
+  "buildlink.wrench.hint": "Setas: clique move 1, agachado move 5.",
+  "buildlink.wrench.history": "Histórico",
+  "buildlink.history": "Histórico de construções",
+  "buildlink.history.empty": "As construções que você aprovar, recusar ou desfizer aparecem aqui.",
+  "buildlink.history.applied": "Construída",
+  "buildlink.history.undone": "Desfeita",
+  "buildlink.history.rejected": "Recusada",
+  "buildlink.history.superseded": "Trocada por outra",
+  "buildlink.history.restore": "Trazer de volta",
+  "buildlink.history.missing": "Falta o mod de alguns blocos."
 }

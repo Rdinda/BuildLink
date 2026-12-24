@@ -7,23 +7,30 @@
   </head>
   <body>
     <canvas id="view" aria-label="Visualização 3D do mundo aberto"></canvas>
-    <header>
-      <div>
-        <h1 id="world">BuildLink</h1>
-        <p id="position"></p>
-      </div>
-      <label>
-        Área
-        <select id="radius">
-          <option value="16">33 × 33</option>
-          <option value="32" selected>65 × 65</option>
-          <option value="48">97 × 97</option>
-        </select>
-      </label>
-      <button id="center" type="button" disabled>Centralizar no jogador</button>
-      <button id="undo" type="button" hidden></button>
-      <button id="adjust" type="button" hidden>Ajustar</button>
-    </header>
+    <div id="overlay">
+      <header>
+        <div>
+          <h1 id="world">BuildLink</h1>
+          <p id="position"></p>
+        </div>
+        <label>
+          Área
+          <select id="radius">
+            <option value="16">33 × 33</option>
+            <option value="32" selected>65 × 65</option>
+            <option value="48">97 × 97</option>
+          </select>
+        </label>
+        <button id="center" type="button" disabled>Centralizar no jogador</button>
+      </header>
+      <p id="status" role="status">Conectando ao jogo…</p>
+      <details id="history">
+        <summary>Histórico</summary>
+        <fieldset id="history-actions" aria-label="Histórico de construções">
+          <ul id="history-list"></ul>
+        </fieldset>
+      </details>
+    </div>
     <section id="proposal" aria-labelledby="proposal-title" hidden>
       <h2 id="proposal-title"></h2>
       <p id="proposal-summary"></p>
@@ -66,7 +73,6 @@
         <button id="show-proposal" type="button">Ver de perto</button>
       </div>
     </section>
-    <p id="status" role="status">Conectando ao jogo…</p>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

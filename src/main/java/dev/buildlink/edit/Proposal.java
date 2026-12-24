@@ -1,6 +1,7 @@
 package dev.buildlink.edit;
 
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
@@ -18,6 +19,13 @@ import net.minecraft.world.level.block.state.BlockState;
  */
 public record Proposal(int id, int revision, String title, ResourceKey<Level> dimension, Layout layout,
                        Map<BlockPos, BlockState> changes, int placed, int replaced, int removed, int containers) {
+    /** Vale para todos os mundos abertos nesta execução, para a página nunca confundir duas prévias. */
+    private static final AtomicInteger LAST_REVISION = new AtomicInteger();
+
+    static int nextRevision() {
+        return LAST_REVISION.incrementAndGet();
+    }
+
     public enum State {
         PENDING, APPLIED, REJECTED, SUPERSEDED, UNDONE
     }

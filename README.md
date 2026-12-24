@@ -50,9 +50,18 @@ Ela também está no inventário criativo, na aba BuildLink (na segunda página,
 - clique em uma das setas em volta da prévia para mover 1 bloco, ou 5 se estiver agachado;
 - clique com o botão direito fora das setas para abrir o menu, com girar, tamanho, aprovar e recusar.
 
-A página tem os mesmos controles, e o que muda em um lugar aparece no outro. **Ajustar** devolve a última construção aprovada à prévia.
+A página tem os mesmos controles, e o que muda em um lugar aparece no outro. **Ajustar** devolve uma construção aprovada à prévia.
 
 O tamanho cresce repetindo os trechos mais lisos, sem partir portas, camas nem baús. Em telhados inclinados, aumentar no sentido da inclinação cria um degrau.
+
+### Histórico
+
+O histórico fica salvo com o mundo: dá para desfazer ou ajustar uma construção mesmo depois de fechar o jogo, e a prévia que estava aberta volta também. Ele aparece na página e, no jogo, no botão **Histórico** do menu da chave.
+
+- **Desfazer** funciona em qualquer construção da lista, desde que nenhuma posterior tenha mexido nos mesmos blocos.
+- **Trazer de volta** devolve à prévia algo que você desfez ou recusou, ou que a IA trocou por outra proposta.
+- Ficam guardadas as últimas 20 construções aplicadas e as últimas 20 que não estão no mundo.
+- Se você remover um mod, as construções com blocos dele continuam na lista, mas só para consulta.
 
 ### Quem pode aprovar
 

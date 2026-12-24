@@ -1,15 +1,21 @@
 package dev.buildlink.gametest;
 
 import com.google.gson.JsonParser;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.buildlink.BuildLink;
 import dev.buildlink.edit.EditParser;
+import dev.buildlink.edit.History;
 import dev.buildlink.edit.Layout;
 import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
@@ -17,6 +23,10 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.TagParser;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
@@ -149,7 +159,7 @@ public final class ProposalGameTests {
         Proposals proposals = proposals(helper);
         Proposal first = propose(helper, proposals, Map.of(A, Blocks.STONE, B, Blocks.STONE));
         proposals.approve(first.id());
-        Proposal second = propose(helper, proposals, Map.of(C, Blocks.STONE));
+        Proposal second = propose(helper, proposals, Map.of(B, Blocks.DIRT));
         proposals.approve(second.id());
         assertFails(helper, () -> proposals.undo(first.id()));
         proposals.undo(second.id());
@@ -283,6 +293,120 @@ public final class ProposalGameTests {
     }
 
     @GameTest(template = TEMPLATE)
+    public static void undoSurvivesReopeningTheWorld(GameTestHelper helper) {
+        helper.setBlock(A, Blocks.CHEST);
+        helper.<ChestBlockEntity>getBlockEntity(A).setItem(5, new ItemStack(Items.DIAMOND, 3));
+        helper.setBlock(C, Blocks.OAK_FENCE);
+        BlockState alone = helper.getBlockState(C);
+        History history = new History();
+        Proposals before = proposals(helper, history);
+        Proposal proposal = propose(helper, before, Map.of(A, Blocks.STONE, B, Blocks.OAK_FENCE));
+        before.approve(proposal.id());
+        helper.assertTrue(history.isDirty(), "o jogo precisa saber que há o que salvar");
+        helper.assertTrue(helper.getBlockState(C) != alone, "a cerca vizinha deve se ligar");
+
+        Proposals after = proposals(helper, reload(helper, history, UnaryOperator.identity()));
+        helper.assertValueEqual(after.undoable().orElseThrow().title(), "Teste", "título");
+        helper.assertValueEqual(after.undo(proposal.id()).kept(), 0, "mantidos");
+        ChestBlockEntity chest = helper.getBlockEntity(A);
+        helper.assertTrue(ItemStack.matches(chest.getItem(5), new ItemStack(Items.DIAMOND, 3)), "faltam os itens");
+        helper.assertBlockPresent(Blocks.AIR, B);
+        helper.assertTrue(helper.getBlockState(C) == alone, "a vizinha deve voltar ao que era");
+        Proposal next = propose(helper, after, Map.of(B, Blocks.STONE));
+        helper.assertTrue(next.id() > proposal.id(), "os números não podem se repetir");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void previewSurvivesReopeningTheWorld(GameTestHelper helper) {
+        History history = new History();
+        Proposals before = proposals(helper, history);
+        BlockPos corner = helper.absolutePos(A);
+        Map<BlockPos, BlockState> wall = new LinkedHashMap<>();
+        for (int x = 0; x < 3; x++) {
+            wall.put(corner.east(x), Blocks.OAK_PLANKS.defaultBlockState());
+        }
+        Proposal proposal = before.propose("Muro", helper.getLevel(), wall);
+        Proposal adjusted = before.adjust(proposal.id(), layout -> layout.resized(Axis.X, -1).turned(1).moved(0, 1, 0));
+
+        History reopened = reload(helper, history, UnaryOperator.identity());
+        Proposals after = proposals(helper, reopened);
+        Proposal restored = after.pending().orElseThrow();
+        helper.assertValueEqual(restored.changes(), adjusted.changes(), "prévia");
+        helper.assertTrue(restored.revision() != adjusted.revision(), "a página precisa recarregar a prévia");
+        Proposal back = after.adjust(proposal.id(), layout -> layout.moved(0, -1, 0).turned(-1).resized(Axis.X, 1));
+        helper.assertValueEqual(back.layout().blocks(), proposal.layout().blocks(), "os ajustes continuam reversíveis");
+        after.reject(proposal.id());
+
+        // Recusada, desfeita ou trocada, sempre dá para trazer de volta.
+        Proposals last = proposals(helper, reload(helper, reopened, UnaryOperator.identity()));
+        helper.assertValueEqual(last.state(proposal.id()).orElseThrow(), Proposal.State.REJECTED, "estado");
+        helper.assertValueEqual(last.reopen(proposal.id()).layout().blocks(), proposal.layout().blocks(), "de volta");
+        helper.assertTrue(last.history().isEmpty(), "a prévia não aparece também no histórico");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void undoesOutOfOrderOnlyWhenIndependent(GameTestHelper helper) {
+        Proposals proposals = proposals(helper);
+        Proposal first = propose(helper, proposals, Map.of(A, Blocks.STONE));
+        proposals.approve(first.id());
+        Proposal second = propose(helper, proposals, Map.of(C, Blocks.STONE));
+        proposals.approve(second.id());
+        Proposal third = propose(helper, proposals, Map.of(C, Blocks.DIRT));
+        proposals.approve(third.id());
+        assertFails(helper, () -> proposals.undo(second.id()));
+        helper.assertBlockPresent(Blocks.DIRT, C);
+        proposals.undo(first.id());
+        helper.assertBlockPresent(Blocks.AIR, A);
+        helper.assertBlockPresent(Blocks.DIRT, C);
+        proposals.undo(third.id());
+        proposals.undo(second.id());
+        helper.assertBlockPresent(Blocks.AIR, C);
+        assertFails(helper, () -> proposals.undo(second.id()));
+        helper.succeed();
+    }
+
+    /** Desfazer sem o mod apagaria os blocos dele, porque o jogo os leria como ar. */
+    @GameTest(template = TEMPLATE)
+    public static void missingModDisablesOnlyItsBuilds(GameTestHelper helper) {
+        History history = new History();
+        Proposals before = proposals(helper, history);
+        Proposal known = propose(helper, before, Map.of(A, Blocks.STONE));
+        before.approve(known.id());
+        Proposal modded = propose(helper, before, Map.of(B, Blocks.SPONGE));
+        before.approve(modded.id());
+        propose(helper, before, Map.of(C, Blocks.SPONGE));
+
+        Proposals after = proposals(helper, reload(helper, history, text -> text.replace("minecraft:sponge", "removido:bloco")));
+        helper.assertTrue(after.pending().isEmpty(), "a prévia sem o mod não pode ser aprovada");
+        assertFails(helper, () -> after.undo(modded.id()));
+        assertFails(helper, () -> after.reopen(modded.id()));
+        helper.assertBlockPresent(Blocks.SPONGE, B);
+        helper.assertValueEqual(after.undoable().orElseThrow().id(), known.id(), "a anterior continua disponível");
+        after.undo(known.id());
+
+        Proposals damaged = proposals(helper, reload(helper, history, text -> text.replaceFirst("state:\"APPLIED\"", "state:\"?\"")));
+        helper.assertValueEqual(damaged.history().size(), 1, "um registro ilegível não leva os outros");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
+    public static void manyProposalsDoNotPushBuildsOut(GameTestHelper helper) {
+        Proposals proposals = proposals(helper);
+        Proposal built = propose(helper, proposals, Map.of(A, Blocks.STONE));
+        proposals.approve(built.id());
+        for (int i = 0; i < 50; i++) {
+            propose(helper, proposals, Map.of(B, Blocks.STONE));
+        }
+        helper.assertValueEqual(proposals.history().size(), 21, "tamanho do histórico");
+        proposals.reject(proposals.pending().orElseThrow().id());
+        proposals.undo(built.id());
+        helper.assertBlockPresent(Blocks.AIR, A);
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE)
     public static void craftsTheWrench(GameTestHelper helper) {
         ItemStack none = ItemStack.EMPTY;
         ItemStack iron = new ItemStack(Items.IRON_INGOT);
@@ -329,20 +453,41 @@ public final class ProposalGameTests {
         for (BlockPos pos : BlockPos.betweenClosed(corner, corner.offset(31, 31, 31))) {
             changes.put(pos.immutable(), Blocks.STONE_BRICKS.defaultBlockState());
         }
-        Proposals proposals = proposals(helper);
+        History history = new History();
+        Proposals proposals = proposals(helper, history);
         Proposal proposal = proposals.propose("Maior", helper.getLevel(), changes);
         long start = System.nanoTime();
         proposals.approve(proposal.id());
         long applied = System.nanoTime();
+        CompoundTag saved = history.save(new CompoundTag(), helper.getLevel().registryAccess()).copy();
+        long encoded = System.nanoTime();
         proposals.undo(proposal.id());
-        BuildLink.LOGGER.info("{} blocos: aplicar {} ms, desfazer {} ms", changes.size(),
-                (applied - start) / 1_000_000, (System.nanoTime() - applied) / 1_000_000);
+        BuildLink.LOGGER.info("{} blocos: aplicar {} ms, guardar {} ms e {} KB, desfazer {} ms", changes.size(),
+                (applied - start) / 1_000_000, (encoded - applied) / 1_000_000, saved.sizeInBytes() / 1024,
+                (System.nanoTime() - encoded) / 1_000_000);
         helper.assertTrue(helper.getLevel().getBlockState(corner).isAir(), "deve voltar a ser ar");
         helper.succeed();
     }
 
     private static Proposals proposals(GameTestHelper helper) {
-        return new Proposals(helper.getLevel().getServer(), proposal -> {});
+        return proposals(helper, new History());
+    }
+
+    private static Proposals proposals(GameTestHelper helper, History history) {
+        return new Proposals(helper.getLevel().getServer(), history, proposal -> {});
+    }
+
+    /** O mesmo caminho de fechar e reabrir o mundo: vira arquivo e é lido de novo. */
+    private static History reload(GameTestHelper helper, History history, UnaryOperator<String> edit) {
+        try {
+            CompoundTag saved = history.save(new CompoundTag(), helper.getLevel().registryAccess());
+            ByteArrayOutputStream file = new ByteArrayOutputStream();
+            NbtIo.writeCompressed(TagParser.parseTag(edit.apply(saved.toString())), file);
+            CompoundTag read = NbtIo.readCompressed(new ByteArrayInputStream(file.toByteArray()), NbtAccounter.unlimitedHeap());
+            return History.FACTORY.deserializer().apply(read, helper.getLevel().registryAccess());
+        } catch (IOException | CommandSyntaxException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static Proposal propose(GameTestHelper helper, Proposals proposals, Map<BlockPos, Block> blocks) {

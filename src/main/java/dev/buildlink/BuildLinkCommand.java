@@ -41,8 +41,8 @@ final class BuildLinkCommand {
                 .then(decision("undo", (proposals, id) -> {
                     Proposals.UndoResult result = proposals.undo(id);
                     return result.kept() == 0
-                            ? Component.translatable("buildlink.proposal.undone", result.proposal().title())
-                            : Component.translatable("buildlink.proposal.undone.kept", result.proposal().title(), result.kept());
+                            ? Component.translatable("buildlink.proposal.undone", result.title())
+                            : Component.translatable("buildlink.proposal.undone.kept", result.title(), result.kept());
                 })));
     }
 

@@ -32,5 +32,14 @@
   "buildlink.wrench.undo": "Undo",
   "buildlink.wrench.close": "Close",
   "buildlink.wrench.empty": "No preview. Ask the AI to build something.",
-  "buildlink.wrench.hint": "Arrows: click moves 1, sneaking moves 5."
+  "buildlink.wrench.hint": "Arrows: click moves 1, sneaking moves 5.",
+  "buildlink.wrench.history": "History",
+  "buildlink.history": "Build history",
+  "buildlink.history.empty": "Builds you approve, reject or undo show up here.",
+  "buildlink.history.applied": "Built",
+  "buildlink.history.undone": "Undone",
+  "buildlink.history.rejected": "Rejected",
+  "buildlink.history.superseded": "Replaced by another",
+  "buildlink.history.restore": "Bring back",
+  "buildlink.history.missing": "The mod for some blocks is missing."
 }

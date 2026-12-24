@@ -8,6 +8,7 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
@@ -79,6 +80,29 @@ public final class Layout {
             result.put(turned.offset(min), state.rotate(rotation));
         });
         blocks = Collections.unmodifiableMap(result);
+    }
+
+    /** Guarda o original e os ajustes, não o resultado, para eles continuarem reversíveis. */
+    CompoundTag save(BlockPalette palette) {
+        CompoundTag tag = palette.saveBlocks(original.blocks());
+        tag.putIntArray("size", numbers(original.size()));
+        tag.putIntArray("growth", numbers(growth));
+        tag.putInt("turns", turns);
+        tag.putIntArray("pivot", numbers(pivot));
+        return tag;
+    }
+
+    static Layout load(CompoundTag tag, BlockPalette palette) {
+        return new Layout(new Piece(palette.loadBlocks(tag), vector(tag.getIntArray("size"))),
+                vector(tag.getIntArray("growth")), tag.getInt("turns"), vector(tag.getIntArray("pivot")));
+    }
+
+    static int[] numbers(Vec3i vector) {
+        return new int[] {vector.getX(), vector.getY(), vector.getZ()};
+    }
+
+    static Vec3i vector(int[] numbers) {
+        return new Vec3i(numbers[0], numbers[1], numbers[2]);
     }
 
     public Map<BlockPos, BlockState> blocks() {

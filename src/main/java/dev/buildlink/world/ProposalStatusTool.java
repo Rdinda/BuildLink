@@ -4,11 +4,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
 import dev.buildlink.mcp.McpTool;
 import java.util.Locale;
-import java.util.Optional;
-import java.util.stream.Stream;
 import net.minecraft.core.Vec3i;
 import net.minecraft.server.MinecraftServer;
 
@@ -50,12 +49,16 @@ public final class ProposalStatusTool implements McpTool {
             JsonObject json = new JsonObject();
             json.addProperty("id", id);
             json.addProperty("state", proposals.state(id)
-                    .orElseThrow(() -> new IllegalArgumentException("Não há proposta " + id + " neste mundo aberto"))
+                    .orElseThrow(() -> new IllegalArgumentException("Não há proposta " + id + " no histórico deste mundo"))
                     .name().toLowerCase(Locale.ROOT));
-            Stream.of(proposals.pending(), proposals.undoable()).flatMap(Optional::stream)
-                    .filter(proposal -> proposal.id() == id).findFirst().ifPresent(proposal -> {
-                        json.add("min", describe(proposal.layout().min()));
-                        json.add("size", describe(proposal.layout().size()));
+            proposals.pending().filter(proposal -> proposal.id() == id).ifPresent(proposal -> {
+                json.add("min", describe(proposal.layout().min()));
+                json.add("size", describe(proposal.layout().size()));
+            });
+            proposals.history().stream()
+                    .filter(entry -> entry.id() == id && entry.state() == Proposal.State.APPLIED).forEach(entry -> {
+                        json.add("min", describe(entry.min()));
+                        json.add("size", describe(entry.size()));
                     });
             return json;
         });

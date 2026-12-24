@@ -1,5 +1,6 @@
 package dev.buildlink.client;
 
+import dev.buildlink.edit.History;
 import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
 import net.minecraft.client.gui.GuiGraphics;
@@ -20,7 +21,7 @@ final class WrenchScreen extends Screen {
     private static final int MUTED_COLOR = 0xFFA9B4BC;
 
     private Proposal pending;
-    private Proposal undoable;
+    private History.Entry undoable;
 
     WrenchScreen() {
         super(Component.translatable("item.buildlink.wrench"));
@@ -48,7 +49,8 @@ final class WrenchScreen extends Screen {
             add("adjust", null, left, row(1), half, () -> Wrench.run(proposals -> proposals.reopen(id)));
             add("undo", null, left + half + 4, row(1), half, () -> Wrench.run(proposals -> proposals.undo(id)));
         }
-        add("close", null, left, row(5), inner, this::onClose);
+        add("history", null, left, row(5), half, () -> minecraft.setScreen(new HistoryScreen()));
+        add("close", null, left + half + 4, row(5), half, this::onClose);
     }
 
     /** Com símbolo, o nome vira dica e é o que o narrador lê. */
@@ -73,10 +75,9 @@ final class WrenchScreen extends Screen {
     /** A prévia também muda pela página e pela IA. */
     @Override
     public void tick() {
-        int pendingBefore = id(pending);
-        int undoableBefore = id(undoable);
+        int before = shownId();
         readProposals();
-        if (id(pending) != pendingBefore || id(undoable) != undoableBefore) {
+        if (shownId() != before) {
             rebuildWidgets();
         }
     }
@@ -86,16 +87,16 @@ final class WrenchScreen extends Screen {
         undoable = Wrench.proposals().flatMap(Proposals::undoable).orElse(null);
     }
 
-    private static int id(Proposal proposal) {
-        return proposal == null ? 0 : proposal.id();
+    /** Negativo para uma construção já aplicada, que tem outros botões. */
+    private int shownId() {
+        return pending != null ? pending.id() : undoable != null ? -undoable.id() : 0;
     }
 
     @Override
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         super.render(graphics, mouseX, mouseY, partialTick);
         int left = left();
-        Proposal shown = pending != null ? pending : undoable;
-        String heading = shown == null ? title.getString() : shown.title();
+        String heading = pending != null ? pending.title() : undoable != null ? undoable.title() : title.getString();
         graphics.drawString(font, font.plainSubstrByWidth(heading, WIDTH - MARGIN * 2), left, top() + MARGIN, TEXT_COLOR);
         if (pending != null) {
             label(graphics, Component.translatable("buildlink.wrench.turn"), 0);

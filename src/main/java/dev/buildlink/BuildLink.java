@@ -44,6 +44,7 @@ public final class BuildLink {
             }
         });
         NeoForge.EVENT_BUS.addListener(BuildLinkServer::onServerStarted);
+        NeoForge.EVENT_BUS.addListener(BuildLinkServer::onPlayerLoggedIn);
         NeoForge.EVENT_BUS.addListener(BuildLinkServer::onServerStopping);
         NeoForge.EVENT_BUS.addListener(BuildLinkCommand::register);
     }

@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
   decide, fetchProposal, fetchRegion, fetchSkin, fetchWorld, openSession, Rejected, Unauthorized,
-  type Action, type Player, type ProposalSummary, type Region,
+  type Action, type HistoryEntry, type Player, type ProposalSummary, type Region,
 } from './api';
 import { MoveArrows, type Step } from './arrows';
 import { Character } from './character';
+import { HistoryList } from './history';
 import { buildProposal, buildRegion } from './mesh';
 import './style.css';
 
@@ -18,11 +19,11 @@ const position = element('position');
 const status = element('status');
 const radiusSelect = element<HTMLSelectElement>('radius');
 const centerButton = element<HTMLButtonElement>('center');
-const undoButton = element<HTMLButtonElement>('undo');
 const proposalPanel = element('proposal');
 const approveButton = element<HTMLButtonElement>('approve');
 const rejectButton = element<HTMLButtonElement>('reject');
-const adjustButton = element<HTMLButtonElement>('adjust');
+const historyPanel = element<HTMLDetailsElement>('history');
+const historyActions = element<HTMLFieldSetElement>('history-actions');
 const adjustments = element<HTMLFieldSetElement>('adjustments');
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -54,12 +55,13 @@ ghost.renderOrder = 1;
 const arrows = new MoveArrows();
 scene.add(opaque, translucent, marker, ghost, arrows);
 
+type Place = Pick<Player, 'dimension' | 'x' | 'y' | 'z'>;
+
 let player: Player | null = null;
 /** Centro da área mostrada. Fica parado até alguém pedir para centralizar. */
-let center: Player | null = null;
+let center: Place | null = null;
 let version: string | undefined;
 let pending: ProposalSummary | null = null;
-let undoable: ProposalSummary | null = null;
 let ghostRevision: number | undefined;
 /** Há um erro de ação na tela, que a próxima ação deve tirar. */
 let problemShown = false;
@@ -67,6 +69,15 @@ let character: Character | undefined;
 let skinId = '';
 /** Muda a cada troca de área, para descartar respostas atrasadas. */
 let request = 0;
+
+const historyList = new HistoryList(element('history-list'), {
+  act: (action, entry) => void act(action, entry),
+  view: ({ dimension, min, size }) => {
+    const [x, y, z] = min.map((value, axis) => Math.floor(value + (axis === 1 ? 0 : size[axis] / 2)));
+    centerOn({ dimension, x, y, z });
+    void poll();
+  },
+});
 
 function render(): void {
   arrows.fit(camera);
@@ -80,13 +91,12 @@ function resize(): void {
   render();
 }
 
-function centerOnPlayer(): void {
-  if (!player) return;
-  center = player;
+function centerOn(place: Place): void {
+  center = place;
   version = undefined;
   request++;
   const distance = Number(radiusSelect.value);
-  controls.target.set(player.x + 0.5, player.y + 1, player.z + 0.5);
+  controls.target.set(place.x + 0.5, place.y + 1, place.z + 0.5);
   camera.position.copy(controls.target).add(new THREE.Vector3(distance * 0.9, distance * 0.8, distance * 1.1));
   controls.update();
 }
@@ -105,9 +115,6 @@ const plural = (count: number, one: string, many: string) => `${count.toLocaleSt
 
 async function showProposal(): Promise<void> {
   proposalPanel.hidden = !pending;
-  undoButton.hidden = !undoable;
-  adjustButton.hidden = !undoable || !!pending;
-  if (undoable) undoButton.textContent = `Desfazer "${undoable.title}"`;
   if (!pending) {
     ghost.visible = false;
     arrows.visible = false;
@@ -139,10 +146,10 @@ async function showProposal(): Promise<void> {
 }
 
 /** Envia a decisão e atualiza a tela. Os botões ficam travados até o jogo responder. */
-async function act(action: Action, target: ProposalSummary | null, details = ''): Promise<void> {
+async function act(action: Action, target: ProposalSummary | HistoryEntry | null, details = ''): Promise<void> {
   if (!target || approveButton.disabled) return;
   const focused = document.activeElement;
-  const buttons = [approveButton, rejectButton, undoButton, adjustButton, adjustments];
+  const buttons = [approveButton, rejectButton, adjustments, historyActions];
   buttons.forEach((button) => (button.disabled = true));
   let problem = '';
   // Reler a área tira da tela o erro da ação anterior.
@@ -157,7 +164,10 @@ async function act(action: Action, target: ProposalSummary | null, details = '')
   problemShown = problem !== '';
   buttons.forEach((button) => (button.disabled = false));
   // Travar o botão tira o foco dele, o que atrapalharia repetir pelo teclado.
-  if (focused instanceof HTMLElement) focused.focus();
+  if (focused instanceof HTMLElement) {
+    // O botão some quando a lista do histórico muda.
+    (focused.isConnected ? focused : historyPanel.querySelector('summary')!).focus();
+  }
 }
 
 async function showPlayer(current: Player): Promise<void> {
@@ -188,14 +198,14 @@ async function refresh(): Promise<void> {
   worldName.textContent = world.world;
   player = world.player;
   pending = world.pending;
-  undoable = world.undoable;
+  historyList.show(world.history, !!pending, player?.dimension ?? '');
   centerButton.disabled = !player;
   if (!player) {
     status.textContent = 'Esperando o jogador entrar no mundo…';
     return;
   }
   position.textContent = `Você está em ${player.x}, ${player.y}, ${player.z}`;
-  if (!center || center.dimension !== player.dimension) centerOnPlayer();
+  if (!center || center.dimension !== player.dimension) centerOn(player);
   await showPlayer(player);
   await showProposal();
 
@@ -235,8 +245,6 @@ async function poll(): Promise<void> {
 
 approveButton.addEventListener('click', () => void act('approve', pending));
 rejectButton.addEventListener('click', () => void act('reject', pending));
-undoButton.addEventListener('click', () => void act('undo', undoable));
-adjustButton.addEventListener('click', () => void act('adjust', undoable));
 adjustments.addEventListener('click', (event) => {
   const { turn, resize: size, move } = (event.target as HTMLElement).dataset;
   if (turn) void act('turn', pending, turn);
@@ -281,7 +289,7 @@ element('show-proposal').addEventListener('click', () => {
 controls.addEventListener('change', render);
 addEventListener('resize', resize);
 centerButton.addEventListener('click', () => {
-  centerOnPlayer();
+  if (player) centerOn(player);
   void poll();
 });
 radiusSelect.addEventListener('change', () => {
@@ -291,5 +299,6 @@ radiusSelect.addEventListener('change', () => {
 });
 
 resize();
+historyPanel.open = innerWidth > 700;
 await openSession().catch(() => undefined);
 void poll();

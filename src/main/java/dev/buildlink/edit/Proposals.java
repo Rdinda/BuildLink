@@ -1,11 +1,12 @@
 package dev.buildlink.edit;
 
 import dev.buildlink.BuildLink;
-import java.util.ArrayDeque;
+import dev.buildlink.edit.History.Change;
+import dev.buildlink.edit.History.Entry;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,68 +17,64 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Clearable;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 
 /**
- * Ciclo de vida das propostas do mundo aberto. Só {@link #pending()} e {@link #undoable()} podem ser
- * chamados fora da thread do servidor.
+ * Ciclo de vida das propostas do mundo aberto. Só {@link #pending()}, {@link #undoable()} e {@link #history()} podem
+ * ser chamados fora da thread do servidor.
  */
 public final class Proposals {
-    private static final int MAX_UNDO = 20;
     /** Sem reações em cadeia nos vizinhos: a construção entra exatamente como foi proposta. */
     private static final int PLACE_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
 
     private final MinecraftServer server;
+    private final History history;
     private final Consumer<Proposal> onProposed;
-    private final Map<Integer, Proposal.State> states = new HashMap<>();
-    private final Deque<Applied> applied = new ArrayDeque<>();
-    private volatile Proposal pending;
-    private volatile Proposal undoable;
-    private int lastId;
-    private int lastRevision;
 
-    /** O que havia em cada posição antes e o que a aplicação deixou nela. */
-    private record Applied(Proposal proposal, Map<BlockPos, Change> changes) {}
+    public record UndoResult(String title, int restored, int kept) {}
 
-    private record Change(BlockState before, CompoundTag data, BlockState after) {}
-
-    public record UndoResult(Proposal proposal, int restored, int kept) {}
-
-    public Proposals(MinecraftServer server, Consumer<Proposal> onProposed) {
+    public Proposals(MinecraftServer server, History history, Consumer<Proposal> onProposed) {
         this.server = server;
+        this.history = history;
         this.onProposed = onProposed;
     }
 
     public Optional<Proposal> pending() {
-        return Optional.ofNullable(pending);
+        return Optional.ofNullable(history.pending());
     }
 
-    /** A última aplicada, a única que pode ser desfeita agora. */
-    public Optional<Proposal> undoable() {
-        return Optional.ofNullable(undoable);
+    /** A última construção que ainda dá para desfazer. */
+    public Optional<Entry> undoable() {
+        return history.entries().reversed().stream()
+                .filter(entry -> entry.state() == Proposal.State.APPLIED && entry.intact()).findFirst();
+    }
+
+    /** Do mais antigo ao mais recente, sem a prévia atual. */
+    public List<Entry> history() {
+        return history.entries();
     }
 
     public Optional<Proposal.State> state(int id) {
-        return Optional.ofNullable(states.get(id));
+        return pending().filter(proposal -> proposal.id() == id).map(proposal -> Proposal.State.PENDING)
+                .or(() -> history.entry(id).map(Entry::state));
     }
 
     public Proposal propose(String title, ServerLevel level, Map<BlockPos, BlockState> requested) {
         if (requested.isEmpty()) {
             throw new IllegalArgumentException("A proposta não tem blocos");
         }
-        Proposal proposal = prepare(lastId + 1, title, level, Layout.of(requested));
-        lastId = proposal.id();
-        if (pending != null) {
-            states.put(pending.id(), Proposal.State.SUPERSEDED);
-        }
-        states.put(proposal.id(), Proposal.State.PENDING);
-        pending = proposal;
+        Proposal proposal = prepare(history.nextId(), title, level, Layout.of(requested));
+        history.useId(proposal.id());
+        pending().ifPresent(previous -> history.add(previous, Proposal.State.SUPERSEDED));
+        history.setPending(proposal);
         onProposed.accept(proposal);
         return proposal;
     }
@@ -85,20 +82,23 @@ public final class Proposals {
     /** Move, gira ou redimensiona a prévia. Se o resultado não couber no mundo, ela fica como estava. */
     public Proposal adjust(int id, UnaryOperator<Layout> change) {
         Proposal current = requirePending(id);
-        Proposal adjusted = prepare(id, current.title(), level(current), change.apply(current.layout()));
-        pending = adjusted;
+        Proposal adjusted = prepare(id, current.title(), level(current.dimension()), change.apply(current.layout()));
+        history.setPending(adjusted);
         return adjusted;
     }
 
-    /** Desfaz a última aplicada e a devolve à prévia, para ser ajustada. */
+    /** Devolve uma construção do histórico à prévia. Se ela está no mundo, é desfeita antes. */
     public Proposal reopen(int id) {
-        if (pending != null) {
+        if (pending().isPresent()) {
             throw new IllegalStateException("Aprove ou recuse a prévia atual primeiro");
         }
-        Proposal previous = undo(id).proposal();
-        Proposal reopened = prepare(id, previous.title(), level(previous), previous.layout());
-        states.put(id, Proposal.State.PENDING);
-        pending = reopened;
+        Entry entry = requireIntact(id);
+        if (entry.state() == Proposal.State.APPLIED) {
+            undo(id);
+        }
+        Proposal reopened = prepare(id, entry.title(), level(entry.dimension()), entry.layout());
+        history.remove(id);
+        history.setPending(reopened);
         return reopened;
     }
 
@@ -140,21 +140,21 @@ public final class Proposals {
             throw new IllegalArgumentException("A proposta não muda nada: o mundo já está assim");
         }
 
-        return new Proposal(id, ++lastRevision, title, level.dimension(), layout, Collections.unmodifiableMap(changes),
+        return new Proposal(id, Proposal.nextRevision(), title, level.dimension(), layout, Collections.unmodifiableMap(changes),
                 placed, replaced, removed, containers);
     }
 
     public Proposal reject(int id) {
         Proposal proposal = requirePending(id);
-        pending = null;
-        states.put(id, Proposal.State.REJECTED);
+        history.setPending(null);
+        history.add(proposal, Proposal.State.REJECTED);
         return proposal;
     }
 
     /** Aplica tudo ou nada. */
     public Proposal approve(int id) {
         Proposal proposal = requirePending(id);
-        ServerLevel level = level(proposal);
+        ServerLevel level = level(proposal.dimension());
         requireLoaded(level, proposal.changes().keySet());
 
         Map<BlockPos, Change> changes = new LinkedHashMap<>();
@@ -167,29 +167,48 @@ public final class Proposals {
             throw new IllegalStateException("O jogo recusou um dos blocos e nada foi alterado: " + e.getMessage(), e);
         }
 
-        pending = null;
-        states.put(id, Proposal.State.APPLIED);
-        applied.push(new Applied(proposal, changes));
-        undoable = proposal;
-        if (applied.size() > MAX_UNDO) {
-            applied.removeLast();
-        }
+        history.setPending(null);
+        history.addApplied(proposal, changes);
+        // O jogo grava os blocos em segundos, mas o histórico só no salvamento automático. Sem isto, uma queda nesse
+        // intervalo deixaria a construção sem desfazer. Ao desfazer, o atraso é inofensivo: repetir não muda nada.
+        server.overworld().getDataStorage().save();
         return proposal;
     }
 
     public UndoResult undo(int id) {
-        Applied last = applied.peek();
-        if (last == null || last.proposal().id() != id) {
-            throw new IllegalStateException("Só a última construção aplicada pode ser desfeita");
+        Entry entry = requireIntact(id);
+        if (entry.state() != Proposal.State.APPLIED) {
+            throw new IllegalStateException("Esta construção não está no mundo");
         }
-        ServerLevel level = level(last.proposal());
-        requireLoaded(level, last.changes().keySet());
-        int kept = restore(level, last.changes(), true);
-        wakeFluids(level, last.changes().keySet());
-        applied.pop();
-        undoable = applied.isEmpty() ? null : applied.peek().proposal();
-        states.put(id, Proposal.State.UNDONE);
-        return new UndoResult(last.proposal(), last.changes().size() - kept, kept);
+        requireNothingOnTop(entry);
+        ServerLevel level = level(entry.dimension());
+        Map<BlockPos, Change> changes = entry.changes();
+        requireLoaded(level, changes.keySet());
+        int kept = restore(level, changes, true);
+        wakeFluids(level, changes.keySet());
+        history.add(entry.undone());
+        return new UndoResult(entry.title(), changes.size() - kept, kept);
+    }
+
+    /** Desfazer fora de ordem só é seguro quando nenhuma construção posterior mexeu nos mesmos blocos. */
+    private void requireNothingOnTop(Entry entry) {
+        LongOpenHashSet positions = new LongOpenHashSet(entry.changedPositions());
+        List<Entry> entries = history.entries();
+        for (Entry later : entries.subList(entries.indexOf(entry) + 1, entries.size())) {
+            if (later.state() == Proposal.State.APPLIED && later.dimension().equals(entry.dimension())
+                    && Arrays.stream(later.changedPositions()).anyMatch(positions::contains)) {
+                throw new IllegalStateException("Desfaça antes \"" + later.title() + "\", que mexeu nos mesmos blocos");
+            }
+        }
+    }
+
+    private Entry requireIntact(int id) {
+        Entry entry = history.entry(id)
+                .orElseThrow(() -> new IllegalStateException("Esta construção não está mais no histórico"));
+        if (!entry.intact()) {
+            throw new IllegalStateException("Falta o mod de alguns blocos desta construção");
+        }
+        return entry;
     }
 
     private static void place(ServerLevel level, BlockPos pos, BlockState state, Map<BlockPos, Change> changes) {
@@ -278,17 +297,17 @@ public final class Proposals {
     }
 
     private Proposal requirePending(int id) {
-        Proposal proposal = pending;
+        Proposal proposal = history.pending();
         if (proposal == null || proposal.id() != id) {
             throw new IllegalStateException("Esta proposta não está mais pendente");
         }
         return proposal;
     }
 
-    private ServerLevel level(Proposal proposal) {
-        ServerLevel level = server.getLevel(proposal.dimension());
+    private ServerLevel level(ResourceKey<Level> dimension) {
+        ServerLevel level = server.getLevel(dimension);
         if (level == null) {
-            throw new IllegalStateException("A dimensão " + proposal.dimension().location() + " não existe mais");
+            throw new IllegalStateException("A dimensão " + dimension.location() + " não existe mais");
         }
         return level;
     }

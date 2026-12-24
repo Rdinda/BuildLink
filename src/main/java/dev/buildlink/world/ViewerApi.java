@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
 import com.google.gson.JsonObject;
 import dev.buildlink.client.PlayerSkins;
+import dev.buildlink.edit.History;
 import dev.buildlink.edit.Proposal;
 import dev.buildlink.edit.Proposals;
 import dev.buildlink.http.Api;
@@ -14,6 +15,7 @@ import java.nio.ByteOrder;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -103,7 +105,9 @@ public final class ViewerApi implements Api {
         json.addProperty("world", server.getWorldData().getLevelName());
         json.add("player", Players.owner(server).<JsonElement>map(ViewerApi::describe).orElse(JsonNull.INSTANCE));
         json.add("pending", summary(proposals.pending()));
-        json.add("undoable", summary(proposals.undoable()));
+        JsonArray history = new JsonArray();
+        proposals.history().reversed().forEach(entry -> history.add(describe(entry)));
+        json.add("history", history);
         return json;
     }
 
@@ -138,6 +142,20 @@ public final class ViewerApi implements Api {
             json.add("size", array(value.layout().size()));
             return json;
         }).orElse(JsonNull.INSTANCE);
+    }
+
+    private static JsonObject describe(History.Entry entry) {
+        JsonObject json = new JsonObject();
+        json.addProperty("id", entry.id());
+        json.addProperty("title", entry.title());
+        json.addProperty("dimension", entry.dimension().location().toString());
+        json.addProperty("state", entry.state().name().toLowerCase(Locale.ROOT));
+        json.addProperty("time", entry.time());
+        json.addProperty("intact", entry.intact());
+        json.addProperty("blocks", entry.placed() + entry.replaced() + entry.removed());
+        json.add("min", array(entry.min()));
+        json.add("size", array(entry.size()));
+        return json;
     }
 
     /** Blocos da proposta pendente: x, y, z e índice da paleta, em inteiros de 32 bits. O índice 0 é remoção. */

@@ -35,11 +35,25 @@ export interface ProposalSummary {
   size: [number, number, number];
 }
 
+export interface HistoryEntry {
+  id: number;
+  title: string;
+  dimension: string;
+  state: 'applied' | 'undone' | 'rejected' | 'superseded';
+  time: number;
+  /** Falso quando falta o mod de algum bloco. */
+  intact: boolean;
+  blocks: number;
+  min: [number, number, number];
+  size: [number, number, number];
+}
+
 export interface World {
   world: string;
   player: Player | null;
   pending: ProposalSummary | null;
-  undoable: ProposalSummary | null;
+  /** Do mais recente ao mais antigo. */
+  history: HistoryEntry[];
 }
 
 export interface PaletteEntry {
@@ -101,7 +115,7 @@ export async function fetchWorld(): Promise<World> {
 }
 
 /** Devolve null quando a região continua igual à versão conhecida. */
-export async function fetchRegion(center: Player, radius: number, known?: string): Promise<Region | null> {
+export async function fetchRegion(center: Pick<Player, 'dimension' | 'x' | 'y' | 'z'>, radius: number, known?: string): Promise<Region | null> {
   const query = new URLSearchParams({
     dimension: center.dimension,
     x: String(center.x),
