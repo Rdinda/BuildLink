@@ -1,0 +1,69 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        You can write in English or Portuguese.
+
+        **Do not post** your `.buildlink/connection.json` file, the command copied from `/buildlink` or the link to the 3D viewer: they give access to your game.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: Also tell us what you expected. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a world
+        2. Ask the AI for…
+        3. Click…
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where it happens
+      multiple: true
+      options:
+        - In the game (preview, wrench, history)
+        - 3D viewer in the browser
+        - AI connection (MCP)
+        - File import
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: BuildLink version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    id: neoforge
+    attributes:
+      label: NeoForge version
+      placeholder: 21.1.268
+    validations:
+      required: true
+  - type: input
+    id: modpack
+    attributes:
+      label: Modpack or other mods
+      description: If you can, check whether it also happens with only BuildLink installed.
+  - type: input
+    id: client
+    attributes:
+      label: AI client
+      placeholder: Claude Code
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Drag in `logs/latest.log` from the game folder and, if the game crashed, the newest file in `crash-reports`. Check them for personal information first.
